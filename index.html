@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="description" content="Nailed It — everyone attempts the same precision challenge at the same time. Closest wins. 32 challenges, online party play by room code.">
+<meta name="description" content="Nailed It — everyone attempts the same precision challenge at the same time. Closest wins. 31 challenges, online party play by room code.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='%232EC4B6' stroke='%232B2B2B' stroke-width='8'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%23FFF6EA' stroke='%232B2B2B' stroke-width='7'/%3E%3C/svg%3E">
 <title>Nailed It — precision party game</title>
 <!-- Only external dependency: PeerJS (WebRTC signaling broker). Solo works without it. -->
@@ -233,7 +233,7 @@ body.playing #screen{height:calc(100dvh - var(--topbar))}
    same pure computeError() used here. Solo vs Ghosts needs
    no network at all.
 
-   Adding challenge #33: add one entry to CHALLENGES below with
+   Adding challenge #32: add one entry to CHALLENGES below with
    gen / error / perfect / poor / render. Match code never changes.
    ===================================================================== */
 
@@ -522,7 +522,7 @@ function armMechanic(ctx,o){
 const polar=(cx,cy,r,deg)=>[cx+r*Math.cos(deg*Math.PI/180),cy-r*Math.sin(deg*Math.PI/180)];
 
 /* =====================================================================
-   THE 32 CHALLENGES (design doc 3.4)
+   THE 31 CHALLENGES (design doc 3.4)
    gen(rng,level) -> cfg {prompt, sub, truth, unit, range, dur, ...}
    error(cfg,attempt) -> error in the challenge's own unit (pure)
    perfect/poor(cfg) -> attempts for automated tests
@@ -965,37 +965,7 @@ const CHALLENGES=[
      onChange:v=>{mine=v;draw();}});
    return()=>({v:s.get()});}},
 
-/* 19 ─ Match a pitch */
-{id:"pitch",name:"Match the pitch",family:"Precision",unit:"%",
- gen(rng,l){const freq=Math.round(220*Math.pow(2,rf(rng,0,2)));
-   return baseCfg("pitch",l,rng,25,18,{freq,plays:[99,4,3,2,1][l-1],
-     prompt:"Match the pitch",truth:"the target note",
-     sub:"Play the target, slide, play yours. Sound on!"});},
- error:(c,a)=>Math.abs((a.v??0)-c.freq)/c.freq*100,
- result:(c,a,e)=>`${fmt(e,0)}% off the note`,
- perfect:c=>({v:c.freq}),poor:c=>({v:Math.round(c.freq*1.6)}),
- render(ctx){const c=ctx.cfg;let mine=Math.round(c.freq*.72),playsLeft=c.plays;
-   const svg=setSVG(ctx.stage,"");
-   const wave=(f,y,color)=>{let d="M 90 "+y;for(let x=90;x<=710;x+=10)
-       d+=` L ${x} ${y+Math.sin(x/620*Math.PI*2*(f/110))*34}`;return `<path d="${d}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"/>`;};
-   const draw=()=>{svg.innerHTML=wave(c.freq,190,"#EADBC6")+wave(mine,400,"#2B2B2B")+
-     svgText(400,110,"target note",30,"#6E6358")+svgText(400,540,"your note",30);};
-   draw();
-   ctx.controls.innerHTML=`<div class="ctl-group" style="flex-wrap:wrap">
-     <button class="btn" id="playT">${icon("play")} Target${c.plays<90?" ("+playsLeft+")":""}</button>
-     <button class="btn" id="playM">${icon("play")} Mine</button>
-     <input type="range" id="sl" min="0" max="1000" value="${Math.round(Math.log2(mine/180)/Math.log2(1100/180)*1000)}" aria-label="Pitch">
-     </div><button class="btn primary" id="lockBtn">Lock it in</button>`;
-   const sl=ctx.controls.querySelector("#sl"),pt=ctx.controls.querySelector("#playT");
-   sl.addEventListener("input",()=>{mine=Math.round(180*Math.pow(1100/180,sl.value/1000));draw();});
-   pt.onclick=()=>{if(playsLeft<=0)return;playsLeft--;
-     if(!tone(c.freq))pt.innerHTML=icon("volumeOff")+" sound is off";
-     else if(c.plays<90)pt.innerHTML=icon("play")+" Target ("+playsLeft+")";};
-   ctx.controls.querySelector("#playM").onclick=()=>tone(mine);
-   ctx.controls.querySelector("#lockBtn").onclick=()=>ctx.submit({v:mine});
-   return()=>({v:mine});}},
-
-/* 20 ─ Jump onto a line (2D runner version) */
+/* 19 ─ Jump onto a line (2D runner version) */
 {id:"jump",name:"Jump onto the line",family:"Timing",unit:" studs",
  gen(rng,l){return baseCfg("jump",l,rng,4,11,{x:ri(rng,470,640),speed:215+l*42,
    prompt:"Land on the line",truth:"right on the line",
@@ -1025,7 +995,7 @@ const CHALLENGES=[
    tapCtl(ctx,"JUMP!",jump);svg.addEventListener("pointerdown",jump);
    return()=>({v:Math.round(landed??runnerX())});}},
 
-/* 21 ─ Stop a platform level with a ledge */
+/* 20 ─ Stop a platform level with a ledge */
 {id:"platform",name:"Level the platform",family:"Timing",unit:" studs",
  gen(rng,l){return baseCfg("platform",l,rng,3,11,{y:ri(rng,190,450),speed:.75+l*.24,phase:rf(rng,0,6.28),
    prompt:"Stop level with the ledge",truth:"perfectly level",
@@ -1047,7 +1017,7 @@ const CHALLENGES=[
    tapCtl(ctx,"STOP!",()=>{if(stopped==null){stopped=yAt();draw();ctx.submit({v:Math.round(stopped)});}});
    return()=>({v:Math.round(stopped??yAt())});}},
 
-/* 22 ─ Throw a ball onto a target */
+/* 21 ─ Throw a ball onto a target */
 {id:"throw",name:"Throw onto the target",family:"Wildcard",unit:" studs",
  gen(rng,l){const dist=ri(rng,9,17);return baseCfg("throw",l,rng,8,15,{dist,k:.0042,
    prompt:`Throw it ${dist} studs`,truth:`${dist} studs away`,
@@ -1084,7 +1054,7 @@ const CHALLENGES=[
        ctx.later(()=>ctx.submit({angle:Math.round(angle),power:Math.round(power)}),950);}});
    return()=>({angle:Math.round(angle),power:Math.round(power)});}},
 
-/* 23 ─ Double a rectangle's area */
+/* 22 ─ Double a rectangle's area */
 {id:"area",name:"Double the area",family:"Precision",unit:"%",
  gen(rng,l){const w=ri(rng,120,180),h=ri(rng,90,140);
    return baseCfg("area",l,rng,40,14,{w,h,prompt:"Double the area",
@@ -1105,7 +1075,7 @@ const CHALLENGES=[
    lockBtn(ctx).onclick=()=>ctx.submit({w:Math.round(w),h:Math.round(h)});
    return()=>({w:Math.round(w),h:Math.round(h)});}},
 
-/* 24 ─ Parallel or perpendicular line */
+/* 23 ─ Parallel or perpendicular line */
 {id:"parallel",name:"Parallel or perpendicular?",family:"Precision",unit:"°",
  gen(rng,l){const mode=rng()<.5?"parallel":"perpendicular",ref=ri(rng,15,165);
    return baseCfg("parallel",l,rng,30,13,{mode,ref,target:mode==="parallel"?ref:ref+90,
@@ -1129,7 +1099,7 @@ const CHALLENGES=[
    if(c.level>=4)ctx.later(()=>{showRef=false;},2800);
    return get;}},
 
-/* 25 ─ Equilateral triangle / square */
+/* 24 ─ Equilateral triangle / square */
 {id:"shape",name:"Perfect shape",family:"Precision",unit:"%",
  gen(rng,l){const mode=rng()<.5?"square":"equilateral";
    return baseCfg("shape",l,rng,25,13,{mode,prompt:mode==="square"?"Make it a square":"Make it equilateral",
@@ -1157,7 +1127,7 @@ const CHALLENGES=[
    lockBtn(ctx).onclick=()=>ctx.submit({x:Math.round(x),y:Math.round(y)});
    return()=>({x:Math.round(x),y:Math.round(y)});}},
 
-/* 26 ─ Stop a growing ring at the outline */
+/* 25 ─ Stop a growing ring at the outline */
 {id:"ring",name:"Stop the ring",family:"Timing",unit:"%",
  gen(rng,l){const r=ri(rng,110,215);return baseCfg("ring",l,rng,25,11,{r,speed:120+l*42,
    prompt:"Stop on the outline",truth:"exactly on the outline",
@@ -1178,7 +1148,7 @@ const CHALLENGES=[
    tapCtl(ctx,"STOP!",()=>{if(stopped==null){stopped=rAt();draw();ctx.submit({v:Math.round(stopped)});}});
    return()=>({v:Math.round(stopped??rAt())});}},
 
-/* 27 ─ Seesaw balance */
+/* 26 ─ Seesaw balance */
 {id:"seesaw",name:"Balance the seesaw",family:"Wildcard",unit:"° tilt",
  gen(rng,l){const left=ri(rng,7,19);return baseCfg("seesaw",l,rng,15,16,{left,
    prompt:"Balance the seesaw",truth:"perfectly level",
@@ -1210,7 +1180,7 @@ const CHALLENGES=[
    ctx.controls.querySelector("#lockBtn").onclick=()=>ctx.submit({v:weights.reduce((s,v)=>s+v,0),weights});
    return()=>({v:weights.reduce((s,v)=>s+v,0),weights});}},
 
-/* 28 ─ Pendulum release into a cup */
+/* 27 ─ Pendulum release into a cup */
 {id:"pendulum",name:"Pendulum drop",family:"Timing",unit:" studs",
  gen(rng,l){const cup=ri(rng,240,560);return baseCfg("pendulum",l,rng,6,12,{cup,amp:250,
    prompt:"Drop it in the cup",truth:"in the cup",
@@ -1239,7 +1209,7 @@ const CHALLENGES=[
      ctx.later(()=>ctx.submit({v:+released.toFixed(3)}),750);});
    return()=>({v:+(released??phase()).toFixed(3)});}},
 
-/* 29 ─ Cannon power to an exact distance */
+/* 28 ─ Cannon power to an exact distance */
 {id:"cannon",name:"Cannon to the flag",family:"Wildcard",unit:" studs",
  gen(rng,l){const dist=ri(rng,8,18);return baseCfg("cannon",l,rng,10,13,{dist,k:.0034,
    prompt:`Fire it ${dist} studs`,truth:`${dist} studs away`,
@@ -1271,7 +1241,7 @@ const CHALLENGES=[
        ctx.later(()=>ctx.submit({v:Math.round(power)}),1000);}});
    return()=>({v:Math.round(power)});}},
 
-/* 30 ─ Slice a fruit through the center */
+/* 29 ─ Slice a fruit through the center */
 {id:"slice",name:"Slice through the middle",family:"Drawing",unit:"%",
  gen(rng,l){return baseCfg("slice",l,rng,40,11,{r:l>=5?105:135,cx:400,cy:320,
    prompt:"Slice through the middle",truth:"through the exact center",
@@ -1294,7 +1264,7 @@ const CHALLENGES=[
        g.fillStyle="#9AD1A5";g.beginPath();g.ellipse(x+18,y-c.r-12,42,20,-.5,0,7);g.fill();g.stroke();
        g.strokeStyle="#8A6B4A";g.lineWidth=9;g.beginPath();g.moveTo(x,y-c.r+8);g.lineTo(x+8,y-c.r-30);g.stroke();}});}},
 
-/* 31 ─ Trace a wavy path */
+/* 30 ─ Trace a wavy path */
 {id:"trace",name:"Trace the wave",family:"Drawing",unit:"%",
  gen(rng,l){return baseCfg("trace",l,rng,20,14,{amp:ri(rng,70,130),freq:rf(rng,1.6,2.6)+l*.25,phase:rf(rng,0,6.28),
    prompt:"Trace the wave",truth:"right on the wave",
@@ -1317,7 +1287,7 @@ const CHALLENGES=[
        g.fillStyle="#FFB38A";g.strokeStyle="#2B2B2B";g.lineWidth=5;
        g.beginPath();g.arc(90,320+c.amp*Math.sin(c.phase),15,0,7);g.fill();g.stroke();}});}},
 
-/* 32 ─ Point an arrow at a hidden target */
+/* 31 ─ Point an arrow at a hidden target */
 {id:"arrow",name:"Point at the hidden target",family:"Memory",unit:"°",
  gen(rng,l){const target=ri(rng,0,359);return baseCfg("arrow",l,rng,45,13,{target,
    flash:[1e9,3400,2500,1700,1100][l-1],prompt:"Point at the target",
@@ -1900,7 +1870,7 @@ function renderHome(errorMsg){
         <div class="row" style="margin-top:16px"><button class="btn primary" id="soloBtn">${icon("play")} Play solo</button></div>
       </section>
     </div>
-    <p class="hero" style="margin-top:18px">32 challenges · final round ×2</p>
+    <p class="hero" style="margin-top:18px">31 challenges · final round ×2</p>
   </div>`;
   const nameVal=()=>{const n=cleanName($("#nameInput").value);store.set("name",n);return n;};
   $("#createBtn").onclick=()=>{sndPop();hostRoom(nameVal());};
