@@ -23,6 +23,8 @@ body{background:var(--cream);color:var(--charcoal);
   font-weight:700;min-height:100dvh;
   background-image:radial-gradient(rgba(234,219,198,.55) 2.2px,transparent 2.3px);background-size:34px 34px}
 body.playing{height:100dvh;overflow:hidden}
+body.playing,body.playing *{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body.playing input{user-select:text;-webkit-user-select:text}
 h1,h2,h3{margin:0;font-weight:900;letter-spacing:-.01em}
 button{font-family:inherit;cursor:pointer;min-height:48px}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:4px solid var(--charcoal);outline-offset:2px}
@@ -49,7 +51,8 @@ input,select{font-family:inherit;font-weight:800;font-size:1rem;color:var(--char
 /* ---------- buttons / cards ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:3px solid var(--charcoal);
   border-radius:999px;padding:11px 24px;font-weight:900;font-size:1.05rem;background:var(--card);
-  color:var(--charcoal);box-shadow:var(--shadow);touch-action:manipulation;user-select:none;
+  color:var(--charcoal);box-shadow:var(--shadow);touch-action:manipulation;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   transition:transform .13s cubic-bezier(.34,1.8,.5,1),box-shadow .13s}
 .btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(43,43,43,.9)}
 .btn.primary{background:var(--peach)} .btn.tealbtn{background:var(--teal);color:#07332e}
@@ -121,6 +124,8 @@ body.playing #screen{height:calc(100dvh - var(--topbar))}
   gap:10px;text-align:center;padding:20px;background:rgba(255,253,248,.92);z-index:5}
 .g-controls{grid-area:controls;display:flex;gap:10px;align-items:stretch;justify-content:center;flex-wrap:wrap;min-height:56px}
 .g-controls .btn{flex:1;max-width:420px;font-size:1.2rem}
+#holdBtn{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.stage svg text{user-select:none;-webkit-user-select:none;pointer-events:none}
 .g-controls .ctl-group{display:flex;gap:10px;align-items:center;flex:1;max-width:640px}
 .g-controls input[type=range]{flex:1;padding:0;border:none;background:transparent;min-height:48px;accent-color:var(--teal-dark)}
 .g-controls .val{font-size:1.5rem;font-weight:900;min-width:86px;text-align:center;font-variant-numeric:tabular-nums}
@@ -380,14 +385,19 @@ function sliderCtl(ctx,o){
   return{get:()=>+sl.value,set:v=>{sl.value=v;show();}};
 }
 function holdCtl(ctx,o){
-  ctx.controls.innerHTML=`<button class="btn primary" id="holdBtn">${esc(o.label)}</button>`;
+  ctx.controls.innerHTML=`<button class="btn primary" id="holdBtn" type="button">${esc(o.label)}</button>`;
   const b=ctx.controls.querySelector("#holdBtn");let holding=false;
-  const start=e=>{if(holding)return;holding=true;b.textContent=o.holdingLabel||"Release!";o.onStart();e.preventDefault();};
-  const end=()=>{if(!holding)return;holding=false;o.onRelease();};
+  const start=e=>{if(holding)return;holding=true;b.textContent=o.holdingLabel||"Release!";
+    if(e.pointerId!=null){try{b.setPointerCapture(e.pointerId);}catch(_){}}
+    o.onStart();e.preventDefault();};
+  const end=e=>{if(e&&e.preventDefault)e.preventDefault();
+    if(!holding)return;holding=false;o.onRelease();};
   b.addEventListener("pointerdown",start);b.addEventListener("pointerup",end);
-  b.addEventListener("pointerleave",end);b.addEventListener("pointercancel",end);
+  b.addEventListener("pointercancel",end);
+  b.addEventListener("contextmenu",e=>e.preventDefault());
+  b.addEventListener("selectstart",e=>e.preventDefault());
   b.addEventListener("keydown",e=>{if(e.code==="Space"&&!e.repeat)start(e);});
-  b.addEventListener("keyup",e=>{if(e.code==="Space")end();});
+  b.addEventListener("keyup",e=>{if(e.code==="Space")end(e);});
   return b;
 }
 function tapCtl(ctx,label,onTap){
@@ -1545,6 +1555,39 @@ function inviteLink(){
   if(location.protocol==="file:")return "Room code: "+S.code;
   return location.origin+location.pathname+"?room="+S.code;
 }
+/* ICE servers: PeerJS's bundled free TURN relay was decommissioned
+   (turn.peerjs.com no longer resolves), so direct connections fail across
+   cellular / symmetric NAT. We supply our own: Google + OpenRelay STUN,
+   plus OpenRelay TURN relay (staticauth HMAC time-limited credential,
+   the documented no-signup scheme) with the legacy static pair as backup.
+   Overriding config also drops the dead PeerJS TURN entries. */
+async function iceServers(){
+  const servers=[
+    {urls:"stun:stun.l.google.com:19302"},
+    {urls:"stun:stun1.l.google.com:19302"},
+    {urls:"stun:stun2.l.google.com:19302"},
+    {urls:"stun:openrelay.metered.ca:80"}];
+  try{
+    const username=(Math.floor(Date.now()/1000)+86400)+":nailedit";
+    const key=await crypto.subtle.importKey("raw",
+      new TextEncoder().encode("openrelayprojectsecret"),
+      {name:"HMAC",hash:"SHA-1"},false,["sign"]);
+    const sig=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(username));
+    const credential=btoa(String.fromCharCode(...new Uint8Array(sig)));
+    servers.push(
+      {urls:"turn:staticauth.openrelay.metered.ca:80",username,credential},
+      {urls:"turn:staticauth.openrelay.metered.ca:443",username,credential},
+      {urls:"turns:staticauth.openrelay.metered.ca:443?transport=tcp",username,credential});
+  }catch(e){/* no WebCrypto (old browser): STUN + legacy pair below still apply */}
+  servers.push(
+    {urls:"turn:openrelay.metered.ca:80",username:"openrelayproject",credential:"openrelayproject"},
+    {urls:"turn:openrelay.metered.ca:443",username:"openrelayproject",credential:"openrelayproject"},
+    {urls:"turns:openrelay.metered.ca:443?transport=tcp",username:"openrelayproject",credential:"openrelayproject"});
+  return servers;
+}
+async function peerOptions(){
+  return{debug:0,config:{iceServers:await iceServers(),iceCandidatePoolSize:4}};
+}
 function hostRoom(name){
   if(!peerReady()){renderHome("Multiplayer needs the PeerJS library, which didn't load (offline?). Solo still works!");return;}
   clearAttemptTimers();teardownPeer();
@@ -1552,7 +1595,11 @@ function hostRoom(name){
   S={mode:"host",myId:"host",code,rounds:9,fillGhosts:true,timers:[],intervals:[],rafs:[],
      conns:new Map(),players:[{id:"host",name,host:true,color:COLORS[0],total:0}]};
   renderConnecting("Creating your room…","Setting up the peer-to-peer connection.");
-  const peer=new Peer(PEER_PREFIX+code,{debug:0});S.peer=peer;
+  const mine=S;
+  peerOptions().then(opts=>{
+  if(S!==mine)return;
+  const peer=new Peer(PEER_PREFIX+code,opts);S.peer=peer;
+  peer.on("disconnected",()=>{try{peer.reconnect();}catch(e){}});
   peer.on("open",()=>{if(S&&S.peer===peer)renderLobby();});
   peer.on("connection",conn=>{
     conn.on("data",msg=>hostOnMessage(conn,msg));
@@ -1570,6 +1617,7 @@ function hostRoom(name){
   peer.on("error",err=>{
     if(err&&err.type==="unavailable-id"&&S&&S.peer===peer){hostRoom(name);return;} // code clash: reroll
     if(S&&S.peer===peer)renderHome("Couldn't create a room ("+(err&&err.type||"network error")+"). Check your connection and try again — Solo still works.");
+  });
   });
 }
 function hostOnMessage(conn,msg){
@@ -1598,19 +1646,37 @@ function joinRoom(name,code){
   code=String(code||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,5);
   if(code.length<4){renderHome("Enter the 5-character room code from your host.");return;}
   S={mode:"guest",myId:null,code,rounds:9,timers:[],intervals:[],rafs:[],players:[],plan:[],roundIdx:0};
-  renderConnecting("Joining room "+code+"…","Connecting directly to the host's device.");
-  const peer=new Peer({debug:0});S.peer=peer;
-  const failTimer=setTimeout(()=>{
-    if(S&&S.peer===peer&&!S.myId)renderHome("Couldn't reach room "+code+". Is the host's tab still open with that code?");},14000);
+  renderConnecting("Joining room "+code+"…","Connecting to the host's device (relay included for tricky networks).");
+  const mine=S;let peer=null,failTimer=null;
+  const fail=()=>{if(S===mine&&!S.myId)renderHome(
+    "Couldn't connect to room "+code+". Check the code, make sure the host's tab is open and in the foreground, "+
+    "and try again — if either of you is on a VPN or strict work/school Wi-Fi, switching networks usually fixes it.");};
+  peerOptions().then(opts=>{
+  if(S!==mine)return;
+  peer=new Peer(opts);S.peer=peer;
+  failTimer=setTimeout(fail,26000);
+  peer.on("disconnected",()=>{try{peer.reconnect();}catch(e){}});
   peer.on("open",()=>{
-    const conn=peer.connect(PEER_PREFIX+code,{reliable:true});S.hostConn=conn;
-    conn.on("open",()=>conn.send({type:"hello",name}));
-    conn.on("data",msg=>{clearTimeout(failTimer);guestOnMessage(msg);});
-    conn.on("close",()=>{
-      if(S&&!S.leaving&&S.mode==="guest")
-        renderHome("The host left, so the room closed. Create your own room and share the code!");
-    });
-    conn.on("error",()=>{});
+    let tries=0;
+    const attempt=()=>{
+      tries++;
+      const conn=peer.connect(PEER_PREFIX+code,{reliable:true});S.hostConn=conn;
+      const retryTimer=setTimeout(()=>{
+        if(S===mine&&!S.myId&&tries<2){try{conn.close();}catch(e){}attempt();}
+      },10000);
+      conn.on("open",()=>conn.send({type:"hello",name}));
+      conn.on("data",msg=>{clearTimeout(failTimer);clearTimeout(retryTimer);guestOnMessage(msg);});
+      conn.on("iceStateChanged",st=>{
+        if(st==="failed"&&S===mine&&!S.myId&&tries<2){
+          clearTimeout(retryTimer);try{conn.close();}catch(e){}attempt();}
+      });
+      conn.on("close",()=>{
+        if(S===mine&&S.myId&&!S.leaving&&S.mode==="guest")
+          renderHome("The host left, so the room closed. Create your own room and share the code!");
+      });
+      conn.on("error",()=>{});
+    };
+    attempt();
   });
   peer.on("error",err=>{
     clearTimeout(failTimer);
@@ -1619,6 +1685,7 @@ function joinRoom(name,code){
         ?"No room with code "+code+" — check the code, and that the host's tab is open."
         :"Connection hiccup ("+(err&&err.type||"network")+"). Try joining again.");
   });
+  });
 }
 function guestOnMessage(msg){
   if(!msg||typeof msg!=="object"||!S)return;
@@ -1626,7 +1693,7 @@ function guestOnMessage(msg){
     S.myId=msg.myId;S.code=msg.code;S.rounds=msg.rounds;S.players=msg.players;renderLobby();
   }else if(msg.type==="lobby"){
     S.players=msg.players;S.rounds=msg.rounds;
-    if($("#lobbyPlayers"))renderLobby();
+    if(S.myId)renderLobby();
   }else if(msg.type==="busy"){
     renderHome("That match is already running. Ask the host to start a new match, then join from the lobby.");
   }else if(msg.type==="full"){
@@ -1774,6 +1841,13 @@ function syncMute(){$("#muteBtn").textContent=muted?"🔇":"🔊";}
 $("#muteBtn").onclick=()=>{muted=!muted;store.set("muted",muted);syncMute();if(!muted)sndPop();};
 $("#homeBtn").onclick=goHome;
 $("#logoBtn").onclick=goHome;
+/* Mobile long-press must never select text or pop the callout mid-game
+   (hold challenges: fill, throw, cannon, stack, hold-timer). */
+document.addEventListener("contextmenu",e=>{
+  if(document.body.classList.contains("playing"))e.preventDefault();});
+document.addEventListener("selectstart",e=>{
+  if(document.body.classList.contains("playing")&&
+     !(e.target&&e.target.tagName==="INPUT"))e.preventDefault();});
 syncMute();
 renderHome();
 
