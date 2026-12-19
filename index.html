@@ -14,7 +14,7 @@
   --cream:#FFF6EA; --card:#FFFDF8; --charcoal:#2B2B2B; --teal:#2EC4B6; --teal-dark:#1C7F75;
   --peach:#FFB38A; --sand:#EADBC6; --muted:#6E6358; --gold:#FFD968;
   --shadow:0 4px 0 rgba(43,43,43,.9);
-  --topbar:52px;
+  --topbar:46px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -49,7 +49,7 @@ input,select{font-family:inherit;font-weight:800;font-size:1rem;color:var(--char
 .panel h2 .tile .ic{width:23px;height:23px}
 .tile.peach{background:var(--peach)} .tile.teal{background:var(--teal);color:#07332e}
 .logo .mark{width:30px;height:30px;flex:none}
-.icon-btn{width:44px;height:44px;min-height:44px;border-radius:50%;border:3px solid var(--charcoal);
+.icon-btn{width:40px;height:40px;min-height:40px;flex:none;border-radius:50%;border:3px solid var(--charcoal);
   background:var(--card);box-shadow:0 3px 0 rgba(43,43,43,.9);font-size:1.05rem;
   display:inline-flex;align-items:center;justify-content:center;padding:0}
 .chip{display:inline-flex;align-items:center;gap:6px;border:2.5px solid var(--charcoal);border-radius:999px;
@@ -111,23 +111,22 @@ details.how b{color:var(--charcoal)}
 
 /* ---------- game screens: fit 100dvh, never scroll ---------- */
 body.playing #screen{height:calc(100dvh - var(--topbar))}
-.game{height:100%;max-width:1240px;margin:0 auto;padding:8px 12px 12px;display:grid;gap:10px;
+.game{height:100%;max-width:1240px;margin:0 auto;padding:6px 8px 10px;display:grid;gap:8px;
   grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto auto;
   grid-template-areas:"prompt" "stage" "controls" "players"}
-.g-prompt{grid-area:prompt;text-align:center;padding:8px 14px 7px}
-.g-prompt .meta{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:3px}
-.g-prompt .prompt{font-size:clamp(1.45rem,5.2vw,2.2rem);font-weight:900;line-height:1.08}
-.g-prompt .sub{color:var(--muted);font-weight:800;font-size:.95rem;margin-top:2px}
-.timer-track{height:12px;border:3px solid var(--charcoal);border-radius:999px;background:var(--card);overflow:hidden;margin-top:8px}
+.g-prompt{grid-area:prompt;text-align:center;padding:6px 12px 8px}
+.g-prompt .meta{display:flex;gap:6px;justify-content:center;flex-wrap:nowrap;margin-bottom:2px}
+.g-prompt .prompt{font-size:clamp(1.3rem,5vw,2rem);font-weight:900;line-height:1.08}
+.g-prompt .sub{color:var(--muted);font-weight:800;font-size:.88rem;margin-top:1px}
+.timer-track{height:9px;border:3px solid var(--charcoal);border-radius:999px;background:var(--card);overflow:hidden;margin-top:6px}
 .timer-fill{height:100%;background:var(--peach);border-radius:999px;width:100%}
 .stage-wrap{grid-area:stage;min-height:0;min-width:0;display:grid;place-items:center;container-type:size}
 .stage{position:relative;border:3px solid var(--charcoal);border-radius:24px;background:var(--card);
   box-shadow:var(--shadow);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;
   aspect-ratio:5/4;
   /* sized by BOTH width and available height: can never fall below the fold */
-  width:min(100%,calc((100dvh - 300px)*1.25),880px);
-  width:min(100cqw,125cqh,880px)}
-.stage.scrollable{touch-action:auto;overflow-y:auto}
+  width:min(100%,calc((100dvh - 250px)*1.25),880px)}
+.stage.scrollable{touch-action:auto;overflow-y:auto;aspect-ratio:auto;width:100%;height:min(64dvh,600px)}
 .stage>svg,.stage>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .stage .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:10px;text-align:center;padding:20px;background:rgba(255,253,248,.92);z-index:5}
@@ -135,15 +134,17 @@ body.playing #screen{height:calc(100dvh - var(--topbar))}
 .g-controls .btn{flex:0 1 auto;min-width:168px;max-width:300px;padding:10px 22px;font-size:1.05rem;min-height:52px}
 #holdBtn{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .stage svg text{user-select:none;-webkit-user-select:none;pointer-events:none}
-.g-controls .ctl-group{display:flex;gap:8px;align-items:center;flex:1 1 260px;max-width:520px}
+.g-controls .ctl-group{display:flex;gap:8px;align-items:center;flex:1 1 200px;max-width:520px;min-width:0}
+.g-controls:has(>.ctl-group){flex-wrap:nowrap}
+.g-controls:has(>.ctl-group)>.btn{min-width:118px;padding:10px 14px}
 .g-controls .ctl-group .btn{min-width:0;flex:0 0 auto;padding:9px 16px;font-size:.98rem}
 .g-controls input[type=range]{flex:1;padding:0;border:none;background:transparent;min-height:48px;accent-color:var(--teal-dark)}
 .g-controls .val{font-size:1.2rem;font-weight:900;min-width:62px;text-align:center;font-variant-numeric:tabular-nums}
-.g-players{grid-area:players;display:flex;gap:6px;overflow-x:auto;padding:2px;min-height:38px;align-items:center;scrollbar-width:none}
+.g-players{grid-area:players;display:flex;gap:6px;overflow-x:auto;padding:2px;min-height:34px;align-items:center;justify-content:center;scrollbar-width:none}
 .g-players::-webkit-scrollbar{display:none}
-.pchip{display:inline-flex;align-items:center;gap:6px;border:2.5px solid var(--charcoal);border-radius:999px;
-  padding:2px 11px 2px 3px;background:var(--card);font-weight:900;font-size:.85rem;white-space:nowrap}
-.pchip .avatar{width:26px;height:26px;border-width:2.5px;font-size:.8rem}
+.pchip{display:inline-flex;align-items:center;gap:4px;border:2.5px solid var(--charcoal);border-radius:999px;
+  padding:2px 8px 2px 2px;background:var(--card);font-weight:900;font-size:.8rem;white-space:nowrap}
+.pchip .avatar{width:24px;height:24px;border-width:2.5px;font-size:.75rem}
 .pchip.done{background:var(--sand)} .pchip.away{opacity:.5}
 
 /* desktop: sidebar + big stage, uses the width */
@@ -158,6 +159,7 @@ body.playing #screen{height:calc(100dvh - var(--topbar))}
   .g-controls .ctl-group{flex-direction:row;flex-wrap:wrap;align-items:center;max-width:none}
   .g-controls input[type=range]{flex:1 1 150px}
   .g-players{flex-wrap:wrap;overflow-y:auto;align-content:flex-start;max-height:22dvh}
+  .stage{width:min(100cqw,125cqh,880px)}
 }
 /* short landscape phones / small windows: sidebar layout, compact chrome */
 @media(max-height:540px) and (min-width:620px){
@@ -1399,13 +1401,11 @@ function updatePlayersStrip(doneIds){
     return `<span class="pchip ${done?"done":""} ${p.away?"away":""}">
       <span class="avatar ${p.id===S.myId?"you":""}" style="${p.id===S.myId?"":`background:${p.color}`}">
       ${p.id===S.myId?"YOU":esc((p.name||"?")[0].toUpperCase())}</span>
-      ${esc(p.name)}${p.ghost?' <span class="tag">Ghost</span>':""}${p.away?' <span class="tag away">away</span>':""}
-      ${done?" ✓":""} · ${p.total||0}</span>`;}).join("");
+      ${esc(p.name)}${done?" ✓":""}</span>`;}).join("");
 }
 function roundMeta(cfg){
   const bits=[];
   bits.push(`<span class="chip sand">Round ${S.roundIdx+1} / ${S.plan.length}</span>`);
-  bits.push(`<span class="chip peach">${esc(CH_BY_ID[cfg.id].name)}</span>`);
   bits.push(`<span class="chip">Level ${cfg.level} · ${LEVEL_NAME[cfg.level]}</span>`);
   if(cfg.double)bits.push(`<span class="chip gold">${icon("star")} ×2 points</span>`);
   return bits.join("");
@@ -1880,7 +1880,7 @@ function renderHome(errorMsg){
           <input id="codeInput" class="code-input" maxlength="5" placeholder="ABCDE" value="${esc(roomParam)}" autocomplete="off">
           <button class="btn tealbtn" id="joinBtn" style="flex:0 0 110px">Join</button>
         </div>
-        ${peerReady()?"":'<p class="small" style="margin-top:10px">${icon("alert")} Multiplayer didn\'t load. Solo still works.</p>'}
+        ${peerReady()?"":'<p class="small" style="margin-top:10px">Multiplayer didn\'t load. Solo still works.</p>'}
       </section>
       <section class="card panel">
         <h2><span class="tile teal">${icon("ghost")}</span>Solo vs Ghosts</h2>
