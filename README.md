@@ -19,20 +19,6 @@ you've played lately (in your browser's local storage) so repeat sessions cycle
 through all 32 challenges before repeating much. Rematches reshuffle everything
 and nudge levels up a little.
 
-## Host it on GitHub Pages (free, ~2 minutes)
-
-1. Create a new GitHub repository (any name, e.g. `nailed-it`).
-2. Upload the files in this folder — `index.html`, `README.md`, `.nojekyll` —
-   to the root of the repo (drag-and-drop in the GitHub web UI works).
-3. In the repo, go to **Settings → Pages**, set **Source: Deploy from a branch**,
-   branch `main`, folder `/ (root)`, and save.
-4. After a minute your game is live at
-   `https://<your-username>.github.io/<repo-name>/` — share that link.
-
-That's it. There's no build step; `index.html` is the whole game. You can also
-just open `index.html` from your computer to play solo/practice (multiplayer
-needs the page served over https, like GitHub Pages).
-
 ## How multiplayer works
 
 Multiplayer is **peer-to-peer** (WebRTC via [PeerJS](https://peerjs.com), the
