@@ -40,6 +40,14 @@ input,select{font-family:inherit;font-weight:800;font-size:1rem;color:var(--char
   display:inline-flex;align-items:center;justify-content:center;flex:none}
 .logo .dot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--cream);border:2.5px solid var(--charcoal)}
 .topbar .spacer{flex:1}
+.ic{width:1.15em;height:1.15em;flex:none;vertical-align:-.22em}
+.icon-btn .ic{width:21px;height:21px}
+.panel h2{display:flex;align-items:center;gap:10px}
+.panel h2 .tile{width:42px;height:42px;border-radius:14px;border:3px solid var(--charcoal);
+  display:inline-flex;align-items:center;justify-content:center;flex:none;box-shadow:0 3px 0 rgba(43,43,43,.9)}
+.panel h2 .tile .ic{width:23px;height:23px}
+.tile.peach{background:var(--peach)} .tile.teal{background:var(--teal);color:#07332e}
+.logo .mark{width:30px;height:30px;flex:none}
 .icon-btn{width:44px;height:44px;min-height:44px;border-radius:50%;border:3px solid var(--charcoal);
   background:var(--card);box-shadow:0 3px 0 rgba(43,43,43,.9);font-size:1.05rem;
   display:inline-flex;align-items:center;justify-content:center;padding:0}
@@ -207,11 +215,11 @@ body.playing #screen{height:calc(100dvh - var(--topbar))}
 </head>
 <body>
 <header class="topbar">
-  <button class="logo" id="logoBtn" aria-label="Nailed It home"><span class="dot"></span>Nailed&nbsp;It</button>
+  <button class="logo" id="logoBtn" aria-label="Nailed It home"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#FFFDF8" stroke="#2B2B2B" stroke-width="3"/><circle cx="16" cy="16" r="8" fill="#FFB38A" stroke="#2B2B2B" stroke-width="2.5"/><circle cx="16" cy="16" r="3.2" fill="#2EC4B6" stroke="#2B2B2B" stroke-width="2"/></svg>Nailed&nbsp;It</button>
   <span class="chip sand" id="modeChip" hidden></span>
   <span class="spacer"></span>
-  <button class="icon-btn" id="muteBtn" aria-label="Toggle sound">🔊</button>
-  <button class="icon-btn" id="homeBtn" aria-label="Home">⌂</button>
+  <button class="icon-btn" id="muteBtn" aria-label="Toggle sound"></button>
+  <button class="icon-btn" id="homeBtn" aria-label="Home"></button>
 </header>
 <main id="screen"></main>
 
@@ -243,19 +251,83 @@ const lineAngDiff=(a,b)=>{let d=Math.abs((a-b)%180);return d>90?180-d:d;};
 const store={get(k,d){try{const v=localStorage.getItem("nailedit:"+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},
              set(k,v){try{localStorage.setItem("nailedit:"+k,JSON.stringify(v));}catch(e){}}};
 
-/* ---------------- sound (soft pops, mutable) ---------------- */
-let audioCtx=null, muted=store.get("muted",false);
-function ac(){if(muted)return null;try{if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-  if(audioCtx.state==="suspended")audioCtx.resume();return audioCtx;}catch(e){return null;}}
-function beep(freq,dur=.12,type="triangle",gain=.1,when=0){const c=ac();if(!c)return;
-  const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+when;
-  o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(gain,t);
-  g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(c.destination);o.start(t);o.stop(t+dur+.02);}
-const sndPop=()=>beep(540+Math.random()*160,.09,"triangle",.09);
-const sndLock=()=>{beep(330,.12);beep(495,.14,"triangle",.1,.07);};
-const sndNailed=()=>[523,659,784,1047].forEach((f,i)=>beep(f,.28,"triangle",.12,i*.09));
-const sndTier=r=>beep(392+clamp(1-r,0,1)*392,.2,"triangle",.1);
-function tone(freq,dur=.7){const c=ac();if(!c)return false;beep(freq,dur,"sine",.16);beep(freq*2,dur*.6,"sine",.04);return true;}
+/* ---------------- icons (inline SVG, one stroke style) ---------------- */
+const ICON_PATHS={
+  volume:'<path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/>',
+  volumeOff:'<path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16 9l6 6M22 9l-6 6"/>',
+  home:'<path d="M4 11l8-7 8 7"/><path d="M6.5 9.5V20h11V9.5"/><path d="M10 20v-5h4v5"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.4 3-5 6-5s5.4 1.6 6 5"/><path d="M15.5 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.4c1.7.7 2.8 2.2 3.2 4.6"/>',
+  ghost:'<path d="M6 20v-8a6 6 0 0 1 12 0v8l-2.4-2-2.3 2-2.3-2-2.3 2L6.3 18z"/><circle cx="9.6" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="14.4" cy="11" r="1" fill="currentColor" stroke="none"/>',
+  play:'<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
+  link:'<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 1 0-6.4-6.4l-1.5 1.5"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 1 0 6.4 6.4l1.5-1.5"/>',
+  check:'<path d="M4.5 12.5l5 5L19.5 7"/>',
+  trophy:'<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3.2 4M17 5h3a3 3 0 0 1-3.2 4"/><path d="M12 14v3M8.5 20h7M10 17h4l.7 3H9.3z"/>',
+  medal:'<circle cx="12" cy="14.5" r="5"/><path d="M8.8 10.2L6 3.5h4l2 4 2-4h4l-2.8 6.7"/>',
+  clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  star:'<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
+  alert:'<path d="M12 4L2.8 20h18.4z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.3" r=".6" fill="currentColor" stroke="none"/>',
+  refresh:'<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3.5V8h-4.5"/>',
+};
+function icon(name){
+  return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" '+
+    'stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+
+    (ICON_PATHS[name]||"")+'</svg>';
+}
+
+/* ---------------- sound (WebAudio synth, mobile-unlocked) ----------------
+   iOS/Android only start audio inside a user gesture and can interrupt
+   the context when the tab backgrounds, so: unlock on first touch,
+   resume on every gesture while suspended, master gain + compressor
+   so pops are audible on phone speakers without clipping. */
+let audioCtx=null,masterGain=null,muted=store.get("muted",false);
+function ac(){
+  if(muted)return null;
+  try{
+    if(!audioCtx){
+      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      const comp=audioCtx.createDynamicsCompressor();
+      comp.threshold.value=-18;comp.ratio.value=6;
+      masterGain=audioCtx.createGain();masterGain.gain.value=.95;
+      masterGain.connect(comp);comp.connect(audioCtx.destination);
+    }
+    if(audioCtx.state!=="running")audioCtx.resume();
+    return audioCtx;
+  }catch(e){return null;}
+}
+function unlockAudio(){
+  const c=ac();if(!c)return;
+  try{const b=c.createBuffer(1,1,22050),src=c.createBufferSource();
+    src.buffer=b;src.connect(c.destination);src.start(0);}catch(e){}
+}
+document.addEventListener("pointerdown",()=>{if(!muted)unlockAudio();},{passive:true});
+document.addEventListener("keydown",()=>{if(!muted)unlockAudio();});
+document.addEventListener("visibilitychange",()=>{
+  if(!document.hidden&&audioCtx&&audioCtx.state!=="running"&&!muted)audioCtx.resume();});
+function note(freq,o){
+  o=o||{};const c=ac();if(!c)return;
+  const t=c.currentTime+(o.when||0),dur=o.dur||.16,gain=o.gain||.16;
+  const osc=c.createOscillator(),g=c.createGain(),f=c.createBiquadFilter();
+  osc.type=o.type||"sine";osc.frequency.setValueAtTime(freq,t);
+  if(o.slideTo)osc.frequency.exponentialRampToValueAtTime(o.slideTo,t+dur);
+  f.type="lowpass";f.frequency.value=4200;
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(gain,t+.008);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  osc.connect(f);f.connect(g);g.connect(masterGain);
+  osc.start(t);osc.stop(t+dur+.03);
+  if(o.harmonic)note(freq*2,{dur:dur*.55,gain:gain*.28,when:o.when,type:"sine"});
+}
+const buzz=pat=>{try{if(navigator.vibrate)navigator.vibrate(pat);}catch(e){}};
+const sndPop=()=>note(620,{dur:.09,gain:.14,slideTo:430});
+const sndLock=()=>{note(392,{dur:.14,gain:.17,harmonic:true});
+                   note(587,{dur:.18,gain:.16,when:.07,harmonic:true});buzz(12);};
+const sndNailed=()=>{[523,659,784,1047].forEach((f,i)=>
+  note(f,{dur:.34,gain:.17,when:i*.085,harmonic:true}));buzz([28,40,28]);};
+const sndTier=r=>note(392+clamp(1-r,0,1)*392,{dur:.22,gain:.15,harmonic:true});
+function tone(freq,dur=.8){
+  if(muted||!ac())return false;
+  note(freq,{dur,gain:.22,harmonic:true});return true;
+}
 
 /* ---------------- scoring (design doc 3.2) ---------------- */
 const LEVEL_RANGE=[1,.8,.62,.48,.36];           // range shrink L1..L5
@@ -641,12 +713,16 @@ const CHALLENGES=[
    const svg=setSVG(ctx.stage,"");
    const draw=()=>{const on=Date.now()-flash<170;
      svg.innerHTML=`<circle cx="400" cy="300" r="${on?128:112}" fill="${on?"#FFB38A":"#FFF6EA"}" stroke="#2B2B2B" stroke-width="8"/>`+
-      svgText(400,318,phase==="listen"?"♪":"TAP",phase==="listen"?86:54)+
+      (phase==="listen"
+        ?`<g stroke="#2B2B2B" stroke-width="9" stroke-linecap="round" fill="#2B2B2B">
+            <path d="M432 238v86M432 238l34 14" fill="none"/>
+            <ellipse cx="410" cy="330" rx="25" ry="17" transform="rotate(-18 410 330)"/></g>`
+        :svgText(400,318,"TAP",54))+
       svgText(400,510,phase==="listen"?"listen…":`your turn: ${taps.length} / ${c.beats.length}`,34,"#6E6358");};
    draw();
-   c.beats.forEach(b=>ctx.later(()=>{flash=Date.now();beep(660,.16,"triangle",.13);draw();},650+b));
+   c.beats.forEach(b=>ctx.later(()=>{flash=Date.now();note(660,{dur:.18,gain:.18,harmonic:true});draw();},650+b));
    ctx.later(()=>{phase="tap";draw();},650+c.beats[c.beats.length-1]+750);
-   const tap=()=>{if(phase!=="tap")return;flash=Date.now();beep(520,.12,"triangle",.11);
+   const tap=()=>{if(phase!=="tap")return;flash=Date.now();note(520,{dur:.13,gain:.15,harmonic:true});
      taps.push(Math.round(performance.now()));draw();
      if(taps.length>=c.beats.length)ctx.later(()=>ctx.submit({taps:taps.map(t=>t-taps[0])}),250);};
    tapCtl(ctx,"TAP THE BEAT",tap);svg.addEventListener("pointerdown",tap);
@@ -682,7 +758,7 @@ const CHALLENGES=[
    cv.addEventListener("pointerdown",e=>{const p=stagePoint(e,ctx.stage),now=performance.now();
      for(let i=c.balls.length-1;i>=0;i--){const b=c.balls[i];if(popped.has(i))continue;
        if(Math.hypot(p.x-b.x,p.y-yOf(b,now))<52){popped.add(i);
-         if(b.ok){count++;sndPop();}else{count=Math.max(0,count-1);beep(200,.15,"triangle",.1);}break;}}draw();});
+         if(b.ok){count++;sndPop();}else{count=Math.max(0,count-1);note(196,{dur:.16,gain:.13,slideTo:150});}break;}}draw();});
    tapCtl(ctx,"Done — that's my count",()=>ctx.submit({count,ms:Math.round(performance.now()-t0)}));
    return()=>({count,ms:Math.round(performance.now()-t0)});}},
 
@@ -886,18 +962,18 @@ const CHALLENGES=[
    const wave=(f,y,color)=>{let d="M 90 "+y;for(let x=90;x<=710;x+=10)
        d+=` L ${x} ${y+Math.sin(x/620*Math.PI*2*(f/110))*34}`;return `<path d="${d}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"/>`;};
    const draw=()=>{svg.innerHTML=wave(c.freq,190,"#EADBC6")+wave(mine,400,"#2B2B2B")+
-     svgText(400,110,"target note ♪",30,"#6E6358")+svgText(400,540,"your note ♪",30);};
+     svgText(400,110,"target note",30,"#6E6358")+svgText(400,540,"your note",30);};
    draw();
    ctx.controls.innerHTML=`<div class="ctl-group" style="flex-wrap:wrap">
-     <button class="btn" id="playT">▶ Target${c.plays<90?" ("+playsLeft+")":""}</button>
-     <button class="btn" id="playM">▶ Mine</button>
+     <button class="btn" id="playT">${icon("play")} Target${c.plays<90?" ("+playsLeft+")":""}</button>
+     <button class="btn" id="playM">${icon("play")} Mine</button>
      <input type="range" id="sl" min="0" max="1000" value="${Math.round(Math.log2(mine/180)/Math.log2(1100/180)*1000)}" aria-label="Pitch">
      </div><button class="btn primary" id="lockBtn">Lock it in</button>`;
    const sl=ctx.controls.querySelector("#sl"),pt=ctx.controls.querySelector("#playT");
    sl.addEventListener("input",()=>{mine=Math.round(180*Math.pow(1100/180,sl.value/1000));draw();});
    pt.onclick=()=>{if(playsLeft<=0)return;playsLeft--;
-     if(!tone(c.freq,.85))pt.textContent="🔇 sound is off";
-     else if(c.plays<90)pt.textContent="▶ Target ("+playsLeft+")";};
+     if(!tone(c.freq,.85))pt.innerHTML=icon("volumeOff")+" sound is off";
+     else if(c.plays<90)pt.innerHTML=icon("play")+" Target ("+playsLeft+")";};
    ctx.controls.querySelector("#playM").onclick=()=>tone(mine,.85);
    ctx.controls.querySelector("#lockBtn").onclick=()=>ctx.submit({v:mine});
    return()=>({v:mine});}},
@@ -1325,7 +1401,7 @@ function roundMeta(cfg){
   bits.push(`<span class="chip sand">Round ${S.roundIdx+1} / ${S.plan.length}</span>`);
   bits.push(`<span class="chip peach">${esc(CH_BY_ID[cfg.id].name)}</span>`);
   bits.push(`<span class="chip">Level ${cfg.level} · ${LEVEL_NAME[cfg.level]}</span>`);
-  if(cfg.double)bits.push(`<span class="chip gold">★ Double points</span>`);
+  if(cfg.double)bits.push(`<span class="chip gold">${icon("star")} Double points</span>`);
   return bits.join("");
 }
 
@@ -1423,7 +1499,7 @@ function renderReveal(cfg,entries,isFinal){
       <span class="avatar ${e.id===S.myId?"you":""}" style="${e.id===S.myId?"":`background:${e.color}`}">
         ${e.id===S.myId?"YOU":esc((e.name||"?")[0].toUpperCase())}</span>
       <span>${esc(e.name)}${e.ghost?' <span class="tag">Ghost</span>':""}<br>
-        <span class="err">${esc(e.text)}${e.solveMs!=null?` · ⏱ ${fmt(e.solveMs/1000)}s`:""}${e.speedBonus?` · ⚡ +${e.speedBonus*(cfg.double?2:1)} speed`:""}</span></span>
+        <span class="err">${esc(e.text)}${e.solveMs!=null?` · ${fmt(e.solveMs/1000)}s`:""}${e.speedBonus?` · speed +${e.speedBonus*(cfg.double?2:1)}`:""}</span></span>
       <span class="errbar"><i style="width:${clamp(100-e.ratio*130,3,100)}%"></i></span>
       <span class="score">${e.score}<span class="tier">${esc(e.tier)}</span></span>
     </div>`).join("")}
@@ -1433,7 +1509,7 @@ function renderReveal(cfg,entries,isFinal){
   if(S.mode==="guest"){
     controls.innerHTML=`<div class="chip sand" style="align-self:center">${isFinal?"Final scores coming up…":"Waiting for the host…"}</div>`;
   }else{
-    controls.innerHTML=`<button class="btn primary" id="nextBtn">${isFinal?"🏆 Final podium":"Next round →"}</button>`;
+    controls.innerHTML=`<button class="btn primary" id="nextBtn">${isFinal?icon("trophy")+" Final podium":"Next round →"}</button>`;
     $("#nextBtn").onclick=()=>{sndPop();isFinal?showPodium():advanceRound();};
   }
 }
@@ -1441,13 +1517,13 @@ function showPodium(){
   if(S)S.inMatch=false;
   clearAttemptTimers();
   const cfg=S.cfg||{id:S.plan[S.plan.length-1].id,level:5};
-  const{stage,controls}=gameShell(`<span class="chip gold">🏆 Final</span>`,"Podium",
+  const{stage,controls}=gameShell(`<span class="chip gold">${icon("trophy")} Final</span>`,"Podium",
     S.mode==="guest"?"Thanks for playing!":"Rematch reshuffles challenges & levels.");
   stage.classList.add("scrollable");
   const ranked=[...S.players].sort((a,b)=>(b.total||0)-(a.total||0));
   const top=ranked.slice(0,3),order=[top[1],top[0],top[2]].filter(Boolean);
   const cls=p=>p===top[0]?"first":p===top[1]?"second":"third";
-  const medal=p=>p===top[0]?"🥇":p===top[1]?"🥈":"🥉";
+  const medal=p=>`<span style="color:${p===top[0]?"#D9A400":p===top[1]?"#8A94A6":"#B0763B"}">${icon("medal")}</span>`;
   stage.innerHTML=`<div class="reveal-list">
     <div class="podium">${order.map(p=>`<div class="pod ${cls(p)}">
       <div class="who">${medal(p)} ${esc(p.name)}${p.ghost?' <span class="tag">Ghost</span>':""}</div>
@@ -1466,7 +1542,7 @@ function showPodium(){
       <button class="btn ghosty" id="leaveBtn">Leave room</button>`;
     $("#leaveBtn").onclick=goHome;
   }else{
-    controls.innerHTML=`<button class="btn primary" id="rematchBtn">↻ Rematch — new mix!</button>
+    controls.innerHTML=`<button class="btn primary" id="rematchBtn">${icon("refresh")} Rematch — new mix!</button>
       ${S.mode==="host"?'<button class="btn" id="lobbyBtn">Back to lobby</button>':""}
       <button class="btn ghosty" id="leaveBtn">${S.mode==="host"?"End room":"Home"}</button>`;
     $("#rematchBtn").onclick=()=>{sessionMatches++;startMatch();};
@@ -1738,7 +1814,7 @@ function renderLobby(){
       <div class="room-code">${esc(S.code)}</div>
       <p>Friends open this page, tap <b>Join</b>, and enter the code — or use your invite link.
       ${isHost?"Keep this tab open: your device runs the match.":"The host starts when everyone's in."}</p>
-      <div class="row"><button class="btn" id="copyBtn">🔗 Copy invite link</button></div>
+      <div class="row"><button class="btn" id="copyBtn">${icon("link")} Copy invite link</button></div>
       <div id="lobbyPlayers" class="player-list" style="text-align:left">
         ${humans.map(p=>`<div class="prow">
           <span class="avatar ${p.id===S.myId?"you":""}" style="${p.id===S.myId?"":`background:${p.color}`}">
@@ -1757,16 +1833,16 @@ function renderLobby(){
         <input type="checkbox" id="ghostToggle" ${S.fillGhosts?"checked":""} style="width:26px;height:26px;accent-color:var(--teal-dark)">
         Fill empty seats with labeled Ghost players (up to 8 total)</label>
       <button class="btn primary big" id="startBtn" style="margin-top:14px">
-        ▶ Start ${S.rounds}-round match (${humans.filter(p=>!p.away).length} player${humans.filter(p=>!p.away).length===1?"":"s"})</button>`
-      :`<p class="chip sand">⏳ Waiting for the host to start…</p>
+        ${icon("play")} Start ${S.rounds}-round match (${humans.filter(p=>!p.away).length} player${humans.filter(p=>!p.away).length===1?"":"s"})</button>`
+      :`<p class="chip sand">${icon("clock")} Waiting for the host to start…</p>
         <p class="small muted">${S.rounds}-round match · levels rise across 3 tiers · final round is double points</p>`}
       <button class="btn ghosty" id="leaveBtn" style="margin-top:12px">${isHost?"End room":"Leave room"}</button>
     </section></div>`;
   $("#copyBtn").onclick=async()=>{
     const btn=$("#copyBtn"),link=inviteLink();
-    try{await navigator.clipboard.writeText(link);btn.textContent="✓ Copied! Send it to friends";}
+    try{await navigator.clipboard.writeText(link);btn.innerHTML=icon("check")+" Copied! Send it to friends";}
     catch(e){btn.textContent=link;}
-    setTimeout(()=>{if($("#copyBtn"))$("#copyBtn").textContent="🔗 Copy invite link";},2600);
+    setTimeout(()=>{if($("#copyBtn"))$("#copyBtn").innerHTML=icon("link")+" Copy invite link";},2600);
   };
   $("#leaveBtn").onclick=goHome;
   if(isHost){
@@ -1792,7 +1868,7 @@ function renderHome(errorMsg){
     ${errorMsg?`<div class="error-note">${esc(errorMsg)}</div>`:""}
     <div class="home-grid">
       <section class="card panel">
-        <h2>🎉 Play with friends</h2>
+        <h2><span class="tile peach">${icon("users")}</span>Play with friends</h2>
         <p>Create a room and share the code or invite link. Up to 12 players, each on their own device. No accounts.</p>
         <label for="nameInput">Your name</label>
         <input id="nameInput" maxlength="14" value="${esc(myName()==="Player"?"":myName())}" placeholder="e.g. Ravi" autocomplete="nickname">
@@ -1802,17 +1878,17 @@ function renderHome(errorMsg){
           <input id="codeInput" class="code-input" maxlength="5" placeholder="ABCDE" value="${esc(roomParam)}" autocomplete="off">
           <button class="btn tealbtn" id="joinBtn" style="flex:0 0 110px">Join</button>
         </div>
-        ${peerReady()?"":'<p class="small" style="margin-top:10px">⚠️ Multiplayer library didn\'t load — check your connection. Solo works offline.</p>'}
+        ${peerReady()?"":'<p class="small" style="margin-top:10px">${icon("alert")} Multiplayer library didn\'t load — check your connection. Solo works offline.</p>'}
       </section>
       <section class="card panel">
-        <h2>👻 Solo vs Ghosts</h2>
+        <h2><span class="tile teal">${icon("ghost")}</span>Solo vs Ghosts</h2>
         <p>The full match against 7 labeled Ghost players. Three tiers, levels mixed and rising, final round double points. Repeat plays cycle in fresh challenges.</p>
         <label>Match length</label>
         <div class="seg" id="soloSeg">
           ${[[3,"Quick · 3"],[9,"Classic · 9"],[15,"Marathon · 15"]].map(([n,l])=>
             `<button data-rounds="${n}" class="${soloRounds===n?"on":""}">${l}</button>`).join("")}
         </div>
-        <div class="row" style="margin-top:16px"><button class="btn primary" id="soloBtn">▶ Play solo</button></div>
+        <div class="row" style="margin-top:16px"><button class="btn primary" id="soloBtn">${icon("play")} Play solo</button></div>
         <p class="small" style="margin-top:12px">Levels 1–5: Warm-up → Master. Less info, less time, decoys, twists.</p>
       </section>
     </div>
@@ -1837,8 +1913,9 @@ function renderHome(errorMsg){
 }
 
 /* ---------- chrome + init ---------- */
-function syncMute(){$("#muteBtn").textContent=muted?"🔇":"🔊";}
-$("#muteBtn").onclick=()=>{muted=!muted;store.set("muted",muted);syncMute();if(!muted)sndPop();};
+function syncMute(){$("#muteBtn").innerHTML=icon(muted?"volumeOff":"volume");
+  $("#homeBtn").innerHTML=icon("home");}
+$("#muteBtn").onclick=()=>{muted=!muted;store.set("muted",muted);syncMute();if(!muted){unlockAudio();sndPop();}};
 $("#homeBtn").onclick=goHome;
 $("#logoBtn").onclick=goHome;
 /* Mobile long-press must never select text or pop the callout mid-game
