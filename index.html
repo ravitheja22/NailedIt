@@ -7,7 +7,7 @@
 <meta name="description" content="Nailed It — everyone attempts the same precision challenge at the same time. Closest wins. 32 challenges, online party play by room code.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='%232EC4B6' stroke='%232B2B2B' stroke-width='8'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%23FFF6EA' stroke='%232B2B2B' stroke-width='7'/%3E%3C/svg%3E">
 <title>Nailed It — precision party game</title>
-<!-- Only external dependency: PeerJS (WebRTC signaling broker). Solo + practice work without it. -->
+<!-- Only external dependency: PeerJS (WebRTC signaling broker). Solo works without it. -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
 <style>
 :root{
@@ -65,7 +65,7 @@ input,select{font-family:inherit;font-weight:800;font-size:1rem;color:var(--char
 .hero h1{font-size:clamp(2.6rem,8vw,4.4rem);line-height:1}
 .hero p{font-size:clamp(1rem,2.6vw,1.25rem);color:var(--muted);font-weight:800;margin:10px auto 0;max-width:640px}
 .home-grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:22px}
-@media(min-width:900px){.home-grid{grid-template-columns:1fr 1fr 1fr}}
+@media(min-width:900px){.home-grid{grid-template-columns:1fr 1fr}}
 .panel{padding:20px}
 .panel h2{font-size:1.35rem;margin-bottom:6px}
 .panel p{margin:0 0 14px;color:var(--muted);font-weight:800}
@@ -77,15 +77,6 @@ input,select{font-family:inherit;font-weight:800;font-size:1rem;color:var(--char
 .seg{display:flex;border:3px solid var(--charcoal);border-radius:999px;overflow:hidden;background:var(--card)}
 .seg button{flex:1;border:none;background:transparent;font-weight:900;font-size:.95rem;padding:10px 4px;color:var(--muted)}
 .seg button.on{background:var(--peach);color:var(--charcoal)}
-.practice-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:30px 0 12px}
-.practice-head h2{font-size:1.6rem}
-.practice-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:12px}
-.pcard{text-align:left;padding:14px;border-radius:20px;background:var(--card);border:3px solid var(--charcoal);
-  box-shadow:0 3px 0 rgba(43,43,43,.9);color:var(--charcoal)}
-.pcard:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(43,43,43,.9)}
-.pcard .n{font-size:.72rem;font-weight:900;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
-.pcard .t{font-size:1.08rem;font-weight:900;line-height:1.15;margin:3px 0}
-.pcard .f{font-size:.82rem;color:var(--muted);font-weight:800}
 .error-note{background:#FFE3D3;border:3px solid var(--charcoal);border-radius:16px;padding:12px 16px;font-weight:800;margin-top:14px}
 details.how{margin-top:26px;padding:18px 22px}
 details.how summary{font-weight:900;font-size:1.15rem;cursor:pointer;min-height:48px;display:flex;align-items:center}
@@ -225,7 +216,7 @@ body.playing #screen{height:calc(100dvh - var(--topbar))}
    NAILED IT — precision party game
    One static file. Multiplayer is peer-to-peer (PeerJS/WebRTC):
    the host's device runs the match and scores every attempt with the
-   same pure computeError() used here. Solo vs Ghosts + Practice need
+   same pure computeError() used here. Solo vs Ghosts needs
    no network at all.
 
    Adding challenge #33: add one entry to CHALLENGES below with
@@ -271,15 +262,39 @@ function tierFor(ratio){
   if(ratio<=.20)return{name:"Nice",bonus:0};
   if(ratio<=.45)return{name:"Not bad",bonus:0};
   return{name:"Whoa, far",bonus:0};}
+/* Speed bonus: up to +250, scaled by accuracy so a fast miss can never
+   beat a careful hit. Faster lock-in within the round window = bigger
+   bonus (tapered curve). Challenges where timing IS the skill (stop the
+   clock, spinner, pendulum…) and tap-exactly-N (already speed-gated)
+   don't double-count speed. */
+const SPEED_MAX=250;
+const NO_SPEED=new Set(["clock","hold","spinner","intercept","rhythm","tapn",
+  "stack","fill","jump","platform","ring","pendulum","cannon"]);
+function speedBonusFor(cfg,attempt,accuracyScore){
+  if(NO_SPEED.has(cfg.id))return 0;
+  const ms=attempt&&attempt.solveMs;
+  if(ms==null||!isFinite(ms))return 0;
+  // Memory grid: the watch phase isn't solving time, so start the clock after it.
+  const readyMs=cfg.id==="memory"?(cfg.flash||0):0;
+  const windowMs=Math.max(1000,cfg.dur*1000-readyMs);
+  const elapsed=clamp(ms-readyMs,0,windowMs);
+  const frac=1-elapsed/windowMs;                  // 1 = instant, 0 = deadline
+  return Math.round(SPEED_MAX*Math.pow(frac,1.5)*(accuracyScore/1000));
+}
 function computeResult(cfg,attempt){
   const ch=CH_BY_ID[cfg.id];
   let error=ch.error(cfg,attempt||{}), eff=error;
   if(!isFinite(error))error=eff=cfg.range*1.5;
   if(ch.effError)eff=ch.effError(cfg,attempt||{},error);
   const ratio=eff/cfg.range, tier=tierFor(ratio);
-  let score=scoreFor(eff,cfg.range)+tier.bonus;
+  const accuracyScore=scoreFor(eff,cfg.range);
+  const speedBonus=speedBonusFor(cfg,attempt||{},accuracyScore);
+  let score=accuracyScore+tier.bonus+speedBonus;
   if(cfg.double)score*=2;
-  return{error,eff,ratio,tier:tier.name,score,
+  const rawMs=attempt&&attempt.solveMs;
+  return{error,eff,ratio,tier:tier.name,score,accuracyScore,speedBonus,
+         solveMs:(rawMs!=null&&isFinite(rawMs))?Math.round(clamp(rawMs,0,(cfg.dur+3)*1000)):null,
+         speedEligible:!NO_SPEED.has(cfg.id),
          text:ch.result?ch.result(cfg,attempt||{},error):(fmt(error)+" "+cfg.unit+" off")};
 }
 
@@ -1230,7 +1245,7 @@ function makeCfg(id,level,rng){
 }
 
 /* =====================================================================
-   GAME ENGINE — solo vs Ghosts, practice, and peer-to-peer party.
+   GAME ENGINE — solo vs Ghosts and peer-to-peer party.
    The host device owns round flow + scoring; guests send input
    records and the host recomputes error with computeResult().
    Timing challenges are measured locally on each device, so network
@@ -1270,7 +1285,7 @@ function goHome(){
 /* ---------- game shell: prompt / stage / controls / players ---------- */
 function gameShell(meta,prompt,sub){
   setPlaying(true,S&&S.mode==="guest"?"Room "+S.code:S&&S.mode==="host"?"Room "+S.code:
-    S&&S.mode==="solo"?"Solo vs Ghosts":"Practice");
+    "Solo vs Ghosts");
   screenEl.innerHTML=`<div class="game">
     <section class="g-prompt card">
       <div class="meta">${meta}</div>
@@ -1297,7 +1312,7 @@ function updatePlayersStrip(doneIds){
 }
 function roundMeta(cfg){
   const bits=[];
-  if(S.mode!=="practice")bits.push(`<span class="chip sand">Round ${S.roundIdx+1} / ${S.plan.length}</span>`);
+  bits.push(`<span class="chip sand">Round ${S.roundIdx+1} / ${S.plan.length}</span>`);
   bits.push(`<span class="chip peach">${esc(CH_BY_ID[cfg.id].name)}</span>`);
   bits.push(`<span class="chip">Level ${cfg.level} · ${LEVEL_NAME[cfg.level]}</span>`);
   if(cfg.double)bits.push(`<span class="chip gold">★ Double points</span>`);
@@ -1312,7 +1327,7 @@ function showIntro(cfg,then){
     <div class="big-num pop">${esc(cfg.prompt)}</div>
     <div class="muted" style="font-weight:800">${esc(cfg.sub||"")}</div></div>`;
   controls.innerHTML=`<div class="chip sand" style="align-self:center">Get ready…</div>`;
-  const t0=performance.now(),dur=S.mode==="practice"?1100:2100;
+  const t0=performance.now(),dur=2100;
   const iv=setInterval(()=>{timer.style.width=clamp(100-(performance.now()-t0)/dur*100,0,100)+"%";},50);
   S.intervals.push(iv);
   S.timers.push(setTimeout(()=>{clearInterval(iv);then();},dur));
@@ -1321,12 +1336,15 @@ function showAttempt(cfg,onSubmit){
   clearAttemptTimers();
   const{stage,controls,timer}=gameShell(roundMeta(cfg),cfg.prompt,cfg.sub);
   let submitted=false,getAttempt=()=>({});
+  const t0=performance.now();   // solve clock starts when the attempt screen shows
   const ctx={stage,controls,cfg,
     later:(fn,ms)=>{const id=setTimeout(fn,ms);S.timers.push(id);return id;},
     every:(fn,ms)=>{const id=setInterval(fn,ms);S.intervals.push(id);return id;},
     frame:fn=>{const id=requestAnimationFrame(fn);S.rafs.push(id);return id;},
     submit:attempt=>{
       if(submitted)return;submitted=true;sndLock();
+      attempt=Object.assign({},attempt||{});
+      if(attempt.solveMs==null)attempt.solveMs=Math.round(performance.now()-t0);
       const ov=document.createElement("div");ov.className="overlay";ov.id="waitOverlay";
       ov.innerHTML=`<div class="big-num pop">Locked in!</div>
         <div class="muted" style="font-weight:800" id="waitLine">Waiting for everyone…</div>`;
@@ -1339,7 +1357,6 @@ function showAttempt(cfg,onSubmit){
     <span class="muted">${esc(err.message||err)}</span></div>`;
     controls.innerHTML=`<button class="btn primary" id="skipBtn">Skip round</button>`;
     $("#skipBtn").onclick=()=>ctx.submit({});}
-  const t0=performance.now();
   const iv=setInterval(()=>{
     const left=1-(performance.now()-t0)/(cfg.dur*1000);
     timer.style.width=clamp(left*100,0,100)+"%";
@@ -1358,8 +1375,13 @@ function ghostResult(cfg){
   const spread=.34+cfg.level*.045;
   const eff=Math.abs(gauss(Math.random))*cfg.range*spread;
   const ratio=eff/cfg.range,tier=tierFor(ratio);
-  let score=scoreFor(eff,cfg.range)+tier.bonus;if(cfg.double)score*=2;
-  return{error:eff,eff,ratio,tier:tier.name,score,text:"Ghost attempt"};
+  const accuracyScore=scoreFor(eff,cfg.range);
+  // Ghosts solve at a plausible pace so their speed bonus is earned, not free.
+  const solveMs=Math.round(cfg.dur*1000*(.28+Math.random()*.55));
+  const speedBonus=speedBonusFor(cfg,{solveMs},accuracyScore);
+  let score=accuracyScore+tier.bonus+speedBonus;if(cfg.double)score*=2;
+  return{error:eff,eff,ratio,tier:tier.name,score,accuracyScore,speedBonus,
+         solveMs,speedEligible:!NO_SPEED.has(cfg.id),text:"Ghost attempt"};
 }
 
 /* ---------- reveal & podium ---------- */
@@ -1374,11 +1396,14 @@ function confetti(stage){
 function renderReveal(cfg,entries,isFinal){
   clearAttemptTimers();
   const{stage,controls,timer}=gameShell(roundMeta(cfg),
-    CH_BY_ID[cfg.id].name+" — reveal","Closest wins. Teal is the true answer.");
+    CH_BY_ID[cfg.id].name+" — reveal",
+    NO_SPEED.has(cfg.id)?"Closest wins — timing is the challenge here."
+                        :"Closest wins, speed adds a bonus. Teal is the true answer.");
   timer.style.width="100%";stage.classList.add("scrollable");
-  const ranked=[...entries].sort((a,b)=>a.eff-b.eff);
+  // Rank by total score (accuracy + speed), closest breaks ties.
+  const ranked=[...entries].sort((a,b)=>(b.score-a.score)||(a.eff-b.eff));
   ranked.forEach((e,i)=>e.rank=i+1);
-  const display=[...ranked].reverse(); // farthest first, closest last (doc 7.2)
+  const display=[...ranked].reverse(); // lowest score first, winner last (doc 7.2)
   const me=entries.find(e=>e.id===S.myId);
   stage.innerHTML=`<div class="reveal-list">
     <div class="truth-banner">True answer: ${esc(cfg.truth)}</div>
@@ -1388,21 +1413,14 @@ function renderReveal(cfg,entries,isFinal){
       <span class="avatar ${e.id===S.myId?"you":""}" style="${e.id===S.myId?"":`background:${e.color}`}">
         ${e.id===S.myId?"YOU":esc((e.name||"?")[0].toUpperCase())}</span>
       <span>${esc(e.name)}${e.ghost?' <span class="tag">Ghost</span>':""}<br>
-        <span class="err">${esc(e.text)}</span></span>
+        <span class="err">${esc(e.text)}${e.solveMs!=null?` · ⏱ ${fmt(e.solveMs/1000)}s`:""}${e.speedBonus?` · ⚡ +${e.speedBonus*(cfg.double?2:1)} speed`:""}</span></span>
       <span class="errbar"><i style="width:${clamp(100-e.ratio*130,3,100)}%"></i></span>
       <span class="score">${e.score}<span class="tier">${esc(e.tier)}</span></span>
     </div>`).join("")}
   </div>`;
   updatePlayersStrip();
   if(me){if(me.tier==="NAILED IT"){sndNailed();confetti(stage);}else sndTier(me.ratio);}
-  if(S.mode==="practice"){
-    controls.innerHTML=`<button class="btn" id="againBtn">↻ Same challenge</button>
-      <button class="btn primary" id="nextBtn">🎲 Random challenge</button>
-      <button class="btn ghosty" id="pickBtn">All 32</button>`;
-    $("#againBtn").onclick=()=>startPractice(cfg.id,cfg.level);
-    $("#nextBtn").onclick=()=>startPractice(CHALLENGES[Math.floor(Math.random()*32)].id,cfg.level);
-    $("#pickBtn").onclick=goHome;
-  }else if(S.mode==="guest"){
+  if(S.mode==="guest"){
     controls.innerHTML=`<div class="chip sand" style="align-self:center">${isFinal?"Final scores coming up…":"Waiting for the host…"}</div>`;
   }else{
     controls.innerHTML=`<button class="btn primary" id="nextBtn">${isFinal?"🏆 Final podium":"Next round →"}</button>`;
@@ -1501,17 +1519,7 @@ function finishRound(){
 }
 function advanceRound(){S.roundIdx++;startRound();}
 
-/* ---------- practice & solo entry ---------- */
-function startPractice(id,level){
-  clearAttemptTimers();teardownPeer();
-  S={mode:"practice",myId:"me",players:[{id:"me",name:myName(),color:COLORS[0],total:0}],
-     timers:[],intervals:[],rafs:[],plan:[{id,level}],roundIdx:0};
-  const cfg=makeCfg(id,level);S.cfg=cfg;
-  showIntro(cfg,()=>showAttempt(cfg,attempt=>{
-    const r=computeResult(cfg,attempt);
-    renderReveal(cfg,[Object.assign({id:"me",name:myName(),color:COLORS[0]},r)],false);
-  }));
-}
+/* ---------- solo entry ---------- */
 function startSolo(rounds){
   clearAttemptTimers();teardownPeer();
   S={mode:"solo",myId:"me",rounds,timers:[],intervals:[],rafs:[],
@@ -1538,7 +1546,7 @@ function inviteLink(){
   return location.origin+location.pathname+"?room="+S.code;
 }
 function hostRoom(name){
-  if(!peerReady()){renderHome("Multiplayer needs the PeerJS library, which didn't load (offline?). Solo and Practice still work!");return;}
+  if(!peerReady()){renderHome("Multiplayer needs the PeerJS library, which didn't load (offline?). Solo still works!");return;}
   clearAttemptTimers();teardownPeer();
   const code=genCode();
   S={mode:"host",myId:"host",code,rounds:9,fillGhosts:true,timers:[],intervals:[],rafs:[],
@@ -1585,7 +1593,7 @@ function hostOnMessage(conn,msg){
   }
 }
 function joinRoom(name,code){
-  if(!peerReady()){renderHome("Multiplayer needs the PeerJS library, which didn't load (offline?). Solo and Practice still work!");return;}
+  if(!peerReady()){renderHome("Multiplayer needs the PeerJS library, which didn't load (offline?). Solo still works!");return;}
   clearAttemptTimers();teardownPeer();
   code=String(code||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,5);
   if(code.length<4){renderHome("Enter the 5-character room code from your host.");return;}
@@ -1703,7 +1711,6 @@ function renderLobby(){
 }
 
 /* ---------- home ---------- */
-let practiceLevel=store.get("practiceLevel",2);
 let soloRounds=9;
 function renderHome(errorMsg){
   setPlaying(false,"");
@@ -1713,7 +1720,7 @@ function renderHome(errorMsg){
     <div class="hero">
       <h1>Nailed It</h1>
       <p>Everyone attempts the same precision challenge at the same time.
-      Closest wins the round. 32 challenges, 5 levels each.</p>
+      Closest wins, and solving fast earns a speed bonus. 32 challenges, 5 levels each.</p>
     </div>
     ${errorMsg?`<div class="error-note">${esc(errorMsg)}</div>`:""}
     <div class="home-grid">
@@ -1728,7 +1735,7 @@ function renderHome(errorMsg){
           <input id="codeInput" class="code-input" maxlength="5" placeholder="ABCDE" value="${esc(roomParam)}" autocomplete="off">
           <button class="btn tealbtn" id="joinBtn" style="flex:0 0 110px">Join</button>
         </div>
-        ${peerReady()?"":'<p class="small" style="margin-top:10px">⚠️ Multiplayer library didn\'t load — check your connection. Solo & practice work offline.</p>'}
+        ${peerReady()?"":'<p class="small" style="margin-top:10px">⚠️ Multiplayer library didn\'t load — check your connection. Solo works offline.</p>'}
       </section>
       <section class="card panel">
         <h2>👻 Solo vs Ghosts</h2>
@@ -1741,27 +1748,11 @@ function renderHome(errorMsg){
         <div class="row" style="margin-top:16px"><button class="btn primary" id="soloBtn">▶ Play solo</button></div>
         <p class="small" style="margin-top:12px">Levels 1–5: Warm-up → Master. Less info, less time, decoys, twists.</p>
       </section>
-      <section class="card panel">
-        <h2>🎯 Practice</h2>
-        <p>Pick any of the 32 challenges below and chase a NAILED IT. Choose your level:</p>
-        <div class="seg" id="levelSeg">
-          ${[1,2,3,4,5].map(n=>`<button data-level="${n}" class="${practiceLevel===n?"on":""}">L${n}</button>`).join("")}
-        </div>
-        <p class="small" style="margin-top:12px" id="levelName">Level ${practiceLevel} · ${LEVEL_NAME[practiceLevel]}</p>
-        <div class="row"><button class="btn" id="randomBtn">🎲 Random challenge</button></div>
-      </section>
-    </div>
-    <div class="practice-head"><h2>All 32 challenges</h2>
-      <span class="chip sand">tap one to practice at Level ${practiceLevel}</span></div>
-    <div class="practice-grid">
-      ${CHALLENGES.map((c,i)=>`<button class="pcard" data-ch="${c.id}">
-        <div class="n">#${i+1} · ${esc(c.family)}</div>
-        <div class="t">${esc(c.name)}</div>
-        <div class="f">Levels 1–5</div></button>`).join("")}
     </div>
     <details class="card how"><summary>How scoring works</summary>
       <ul>
         <li><b>One formula everywhere:</b> score = 1000 × e<sup>−3 × error ÷ range</sup>. Close is a win — near misses still earn plenty.</li>
+        <li><b>Speed bonus:</b> lock in fast for up to +250 extra points, scaled by your accuracy — a fast miss can't beat a careful hit. Timing challenges (stop the clock, spinner, pendulum…) don't double-count speed; there, timing is the challenge.</li>
         <li><b>Tiers:</b> NAILED IT (within 2% of range, +100 bonus & gold), So close!, Nice, Not bad, Whoa far. Never red, nobody punished.</li>
         <li><b>Three tiers:</b> rounds get harder as the match goes, but levels are shuffled inside each tier so it's never a boring staircase. The final round is worth double.</li>
         <li><b>Fresh every time:</b> no repeats inside a match, and the game remembers what you've played lately (on this device) so repeat sessions cycle through all 32 before repeating much.</li>
@@ -1775,12 +1766,6 @@ function renderHome(errorMsg){
   screenEl.querySelectorAll("#soloSeg button").forEach(b=>b.onclick=()=>{
     soloRounds=+b.dataset.rounds;nameVal();renderHome();});
   $("#soloBtn").onclick=()=>{nameVal();sndPop();startSolo(soloRounds);};
-  screenEl.querySelectorAll("#levelSeg button").forEach(b=>b.onclick=()=>{
-    practiceLevel=+b.dataset.level;store.set("practiceLevel",practiceLevel);nameVal();renderHome();});
-  $("#randomBtn").onclick=()=>{nameVal();
-    startPractice(CHALLENGES[Math.floor(Math.random()*32)].id,practiceLevel);};
-  screenEl.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>{
-    nameVal();sndPop();startPractice(b.dataset.ch,practiceLevel);});
   if(roomParam)$("#nameInput").focus();
 }
 
@@ -1793,7 +1778,7 @@ syncMute();
 renderHome();
 
 /* exposed for automated tests (Node) — pure logic only */
-window.__NAILED__={CHALLENGES,CH_BY_ID,makeCfg,computeResult,scoreFor,tierFor,
+window.__NAILED__={CHALLENGES,CH_BY_ID,makeCfg,computeResult,scoreFor,tierFor,speedBonusFor,NO_SPEED,SPEED_MAX,
   planMatch,challengeWeight,levelPools,mulberry32,LEVEL_RANGE};
 </script>
 </body>

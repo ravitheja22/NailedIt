@@ -2,7 +2,7 @@
 
 Everyone attempts the same precision challenge at the same time — make a 95° angle,
 stop the clock at 7.3s, tap exactly 17 balls, slice the fruit through the middle —
-and the closest player wins the round. **32 challenges, 5 levels each**, soft-toy
+and the closest player wins the round — solving fast earns a speed bonus too. **32 challenges, 5 levels each**, soft-toy
 looks, no accounts, no server to run.
 
 ## Play it
@@ -10,7 +10,6 @@ looks, no accounts, no server to run.
 - **With friends (online):** one person creates a room and shares the 5-character
   code or the invite link. Up to 12 players, each on their own phone/computer.
 - **Solo:** the full match against 7 clearly-labeled Ghost players.
-- **Practice:** pick any of the 32 challenges at any level 1–5.
 
 Match lengths: **Quick (3 rounds)**, **Classic (9)**, **Marathon (15)** — always
 three tiers, levels mixed inside each tier and rising overall, final round worth
@@ -18,6 +17,20 @@ double points. No challenge repeats inside a match, and the game remembers what
 you've played lately (in your browser's local storage) so repeat sessions cycle
 through all 32 challenges before repeating much. Rematches reshuffle everything
 and nudge levels up a little.
+
+## Host it on GitHub Pages (free, ~2 minutes)
+
+1. Create a new GitHub repository (any name, e.g. `nailed-it`).
+2. Upload the files in this folder — `index.html`, `README.md`, `.nojekyll` —
+   to the root of the repo (drag-and-drop in the GitHub web UI works).
+3. In the repo, go to **Settings → Pages**, set **Source: Deploy from a branch**,
+   branch `main`, folder `/ (root)`, and save.
+4. After a minute your game is live at
+   `https://<your-username>.github.io/<repo-name>/` — share that link.
+
+That's it. There's no build step; `index.html` is the whole game. You can also
+just open `index.html` from your computer to play solo (multiplayer
+needs the page served over https, like GitHub Pages).
 
 ## How multiplayer works
 
@@ -52,7 +65,7 @@ respect `prefers-reduced-motion`.
 
 Layout: game screens always fit the screen with no scrolling — sidebar + large
 stage on desktop, stacked on phones, compact in landscape. Home and the
-practice picker scroll like normal menus.
+home screen scrolls like a normal menu.
 
 ## The 32 challenges
 
@@ -102,8 +115,17 @@ levels 2–3, tier 3 levels 3–5 (shuffled within the tier, final round 4–5).
 One scoring formula everywhere, so results always feel fair:
 
 ```
-score = round(1000 × e^(−3 × error ÷ range))
+accuracy = round(1000 × e^(−3 × error ÷ range))
+score    = accuracy + tier bonus + speed bonus   (×2 in the final round)
 ```
+
+**Speed bonus:** up to **+250** for locking in fast, scaled by accuracy
+(`250 × (time remaining fraction)^1.5 × accuracy/1000`), so a fast miss can't
+beat a careful hit. The reveal shows each player's solve time and speed
+bonus, and rounds rank by total score. Challenges where timing *is* the
+skill — stop the clock, hold, spinner, intercept, rhythm, stack, fill, jump,
+platform, ring, pendulum, cannon — and tap-exactly-N (already speed-gated)
+don't double-count speed.
 
 Tiers: **NAILED IT** (error ≤ 2% of range, +100 bonus, gold), So close! (≤ 8%),
 Nice (≤ 20%), Not bad (≤ 45%), Whoa, far (above). Close is a win — near misses
