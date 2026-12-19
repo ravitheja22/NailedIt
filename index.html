@@ -66,7 +66,7 @@ input,select{font-family:inherit;font-weight:800;font-size:1rem;color:var(--char
 .btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(43,43,43,.9)}
 .btn.primary{background:var(--peach)} .btn.tealbtn{background:var(--teal);color:#07332e}
 .btn.ghosty{background:transparent;box-shadow:none;border-color:var(--sand);color:var(--muted)}
-.btn.big{font-size:1.25rem;padding:14px 30px;width:100%}
+.btn.big{font-size:1.12rem;padding:12px 26px;width:100%}
 .btn:disabled{opacity:.45;pointer-events:none}
 .card{background:var(--card);border:3px solid var(--charcoal);border-radius:24px;box-shadow:var(--shadow)}
 
@@ -87,7 +87,7 @@ input,select{font-family:inherit;font-weight:800;font-size:1rem;color:var(--char
 .panel input,.panel select{width:100%}
 .code-input{text-transform:uppercase;letter-spacing:.25em;text-align:center;font-size:1.3rem}
 .seg{display:flex;border:3px solid var(--charcoal);border-radius:999px;overflow:hidden;background:var(--card)}
-.seg button{flex:1;border:none;background:transparent;font-weight:900;font-size:.95rem;padding:10px 4px;color:var(--muted)}
+.seg button{flex:1;border:none;background:transparent;font-weight:900;font-size:.92rem;padding:8px 4px;min-height:48px;color:var(--muted)}
 .seg button.on{background:var(--peach);color:var(--charcoal)}
 .error-note{background:#FFE3D3;border:3px solid var(--charcoal);border-radius:16px;padding:12px 16px;font-weight:800;margin-top:14px}
 details.how{margin-top:26px;padding:18px 22px}
@@ -131,13 +131,14 @@ body.playing #screen{height:calc(100dvh - var(--topbar))}
 .stage svg,.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .stage .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:10px;text-align:center;padding:20px;background:rgba(255,253,248,.92);z-index:5}
-.g-controls{grid-area:controls;display:flex;gap:10px;align-items:stretch;justify-content:center;flex-wrap:wrap;min-height:56px}
-.g-controls .btn{flex:1;max-width:420px;font-size:1.2rem}
+.g-controls{grid-area:controls;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;min-height:52px}
+.g-controls .btn{flex:0 1 auto;min-width:168px;max-width:300px;padding:10px 22px;font-size:1.05rem;min-height:52px}
 #holdBtn{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .stage svg text{user-select:none;-webkit-user-select:none;pointer-events:none}
-.g-controls .ctl-group{display:flex;gap:10px;align-items:center;flex:1;max-width:640px}
+.g-controls .ctl-group{display:flex;gap:8px;align-items:center;flex:1 1 260px;max-width:520px}
+.g-controls .ctl-group .btn{min-width:0;flex:0 0 auto;padding:9px 16px;font-size:.98rem}
 .g-controls input[type=range]{flex:1;padding:0;border:none;background:transparent;min-height:48px;accent-color:var(--teal-dark)}
-.g-controls .val{font-size:1.5rem;font-weight:900;min-width:86px;text-align:center;font-variant-numeric:tabular-nums}
+.g-controls .val{font-size:1.2rem;font-weight:900;min-width:62px;text-align:center;font-variant-numeric:tabular-nums}
 .g-players{grid-area:players;display:flex;gap:6px;overflow-x:auto;padding:2px;min-height:38px;align-items:center;scrollbar-width:none}
 .g-players::-webkit-scrollbar{display:none}
 .pchip{display:inline-flex;align-items:center;gap:6px;border:2.5px solid var(--charcoal);border-radius:999px;
@@ -153,7 +154,7 @@ body.playing #screen{height:calc(100dvh - var(--topbar))}
   .g-prompt .meta{justify-content:flex-start}
   .g-prompt .prompt{font-size:1.95rem}
   .g-controls{flex-direction:column;justify-content:flex-start;align-items:stretch}
-  .g-controls .btn{flex:none;max-width:none;width:100%;padding:13px}
+  .g-controls .btn{flex:none;max-width:none;width:100%;padding:11px}
   .g-controls .ctl-group{flex-direction:row;flex-wrap:wrap;align-items:center;max-width:none}
   .g-controls input[type=range]{flex:1 1 150px}
   .g-players{flex-wrap:wrap;overflow-y:auto;align-content:flex-start;max-height:22dvh}
@@ -178,14 +179,17 @@ body.playing #screen{height:calc(100dvh - var(--topbar))}
 }
 
 /* reveal / podium (list scrolls inside stage, page does not) */
-.reveal-list{position:absolute;inset:0;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.reveal-list{position:absolute;inset:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:5px}
 .truth-banner{background:var(--teal);border:3px solid var(--charcoal);border-radius:18px;padding:10px 16px;
   text-align:center;font-weight:900;font-size:1.15rem;color:#07332e}
-.rrow{display:flex;align-items:center;gap:10px;padding:7px 14px 7px 8px;border:3px solid var(--charcoal);
-  border-radius:999px;background:var(--card);font-weight:900;animation:riseIn .35s cubic-bezier(.34,1.4,.5,1) both}
+.rrow{display:flex;align-items:center;gap:8px;padding:4px 12px 4px 6px;border:3px solid var(--charcoal);
+  border-radius:999px;background:var(--card);font-weight:900;font-size:.95rem;min-height:44px;animation:riseIn .3s cubic-bezier(.34,1.4,.5,1) both}
+.rrow .avatar{width:28px;height:28px;font-size:.72rem}
+.rrow .who{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rrow .tot{color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
 .rrow.me{outline:3px solid var(--charcoal);outline-offset:2px}
 .rrow.nailed{background:var(--gold)}
-.rrow .rank{width:34px;height:34px;border-radius:50%;border:3px solid var(--charcoal);background:var(--sand);
+.rrow .rank{width:27px;height:27px;font-size:.88rem;border-radius:50%;border:3px solid var(--charcoal);background:var(--sand);
   display:inline-flex;align-items:center;justify-content:center;flex:none}
 .rrow .err{color:var(--muted);font-size:.88rem}
 .rrow .score{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
@@ -193,11 +197,11 @@ body.playing #screen{height:calc(100dvh - var(--topbar))}
 .rrow.nailed .tier{color:var(--charcoal)}
 .errbar{height:8px;border:2px solid var(--charcoal);border-radius:999px;background:var(--cream);overflow:hidden;flex:1;min-width:40px}
 .errbar i{display:block;height:100%;background:var(--peach)}
-.podium{display:flex;align-items:flex-end;justify-content:center;gap:12px;padding:18px 10px 4px}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:12px;padding:10px 10px 2px}
 .pod{text-align:center;width:30%;max-width:170px}
 .pod .block{border:3px solid var(--charcoal);border-radius:16px 16px 0 0;background:var(--sand);
   display:flex;align-items:center;justify-content:center;font-size:1.8rem;font-weight:900}
-.pod.first .block{background:var(--gold);height:118px}.pod.second .block{height:84px}.pod.third .block{height:60px;background:var(--peach)}
+.pod.first .block{background:var(--gold);height:82px}.pod.second .block{height:60px}.pod.third .block{height:44px;background:var(--peach)}
 .pod .who{font-weight:900;margin:6px 0 2px;word-break:break-word}
 .confetti{position:absolute;width:10px;height:14px;border:2px solid var(--charcoal);border-radius:3px;z-index:6;pointer-events:none;
   animation:fall 1.6s ease-in forwards}
@@ -280,9 +284,13 @@ function icon(name){
    the context when the tab backgrounds, so: unlock on first touch,
    resume on every gesture while suspended, master gain + compressor
    so pops are audible on phone speakers without clipping. */
-let audioCtx=null,masterGain=null,muted=store.get("muted",false);
+let audioCtx=null,masterGain=null,muted=false; // sound ON every load; toggle is session-only
+try{localStorage.removeItem("nailedit:muted");}catch(e){}
 function ac(){
   if(muted)return null;
+  try{ // iOS: 'playback' session ignores the ring/silent switch
+    if(navigator.audioSession)navigator.audioSession.type="playback";
+  }catch(e){}
   try{
     if(!audioCtx){
       audioCtx=new (window.AudioContext||window.webkitAudioContext)();
@@ -300,7 +308,10 @@ function unlockAudio(){
   try{const b=c.createBuffer(1,1,22050),src=c.createBufferSource();
     src.buffer=b;src.connect(c.destination);src.start(0);}catch(e){}
 }
-document.addEventListener("pointerdown",()=>{if(!muted)unlockAudio();},{passive:true});
+document.addEventListener("pointerdown",e=>{if(muted)return;unlockAudio();
+  const b=e.target&&e.target.closest?e.target.closest(".btn"):null;
+  if(b&&b.id!=="lockBtn"&&b.id!=="holdBtn")sndPop();},{passive:true});
+document.addEventListener("touchend",()=>{if(!muted)unlockAudio();},{passive:true});
 document.addEventListener("keydown",()=>{if(!muted)unlockAudio();});
 document.addEventListener("visibilitychange",()=>{
   if(!document.hidden&&audioCtx&&audioCtx.state!=="running"&&!muted)audioCtx.resume();});
@@ -308,13 +319,8 @@ function note(freq,o){
   o=o||{};const c=ac();if(!c)return;
   // iOS can leave the context suspended/interrupted; scheduling into a
   // suspended context can swallow the note, so resume first, then play.
-  if(c.state!=="running"&&!o._resumed){
-    o._resumed=true;
-    const go=()=>note(freq,o);
-    if(c.resume)c.resume().then(go).catch(go);else go();
-    return;
-  }
-  const t=c.currentTime+(o.when||0),dur=o.dur||.16,gain=o.gain||.16;
+  if(c.state!=="running"){try{c.resume();}catch(e){}}
+  const t=c.currentTime+(o.when||0)+(c.state!=="running"?.07:0),dur=o.dur||.16,gain=o.gain||.16;
   const osc=c.createOscillator(),g=c.createGain(),f=c.createBiquadFilter();
   osc.type=o.type||"sine";osc.frequency.setValueAtTime(freq,t);
   if(o.slideTo)osc.frequency.exponentialRampToValueAtTime(o.slideTo,t+dur);
@@ -330,12 +336,12 @@ function note(freq,o){
   if(o.harmonic)note(freq*2,{dur:dur*.55,gain:gain*.28,when:o.when,type:"sine"});
 }
 const buzz=pat=>{try{if(navigator.vibrate)navigator.vibrate(pat);}catch(e){}};
-const sndPop=()=>note(620,{dur:.09,gain:.14,slideTo:430});
-const sndLock=()=>{note(392,{dur:.14,gain:.17,harmonic:true});
-                   note(587,{dur:.18,gain:.16,when:.07,harmonic:true});buzz(12);};
+const sndPop=()=>note(620,{dur:.1,gain:.24,slideTo:430});
+const sndLock=()=>{note(392,{dur:.15,gain:.26,harmonic:true});
+                   note(587,{dur:.2,gain:.24,when:.07,harmonic:true});buzz(12);};
 const sndNailed=()=>{[523,659,784,1047].forEach((f,i)=>
-  note(f,{dur:.34,gain:.17,when:i*.085,harmonic:true}));buzz([28,40,28]);};
-const sndTier=r=>note(392+clamp(1-r,0,1)*392,{dur:.22,gain:.15,harmonic:true});
+  note(f,{dur:.36,gain:.27,when:i*.085,harmonic:true}));buzz([28,40,28]);};
+const sndTier=r=>note(392+clamp(1-r,0,1)*392,{dur:.24,gain:.24,harmonic:true});
 function tone(freq,dur=1.1){
   if(muted||!ac())return false;
   // Loud, sustained, harmonic-rich: a quiet pure sine at 220Hz is
@@ -362,7 +368,7 @@ function tierFor(ratio){
    clock, spinner, pendulum…) and tap-exactly-N (already speed-gated)
    don't double-count speed. */
 const SPEED_MAX=250;
-const NO_SPEED=new Set(["clock","hold","spinner","intercept","rhythm","tapn",
+const NO_SPEED=new Set(["clock","hold","spinner","intercept","tapn",
   "stack","fill","jump","platform","ring","pendulum","cannon"]);
 function speedBonusFor(cfg,attempt,accuracyScore){
   if(NO_SPEED.has(cfg.id))return 0;
@@ -396,7 +402,7 @@ function computeResult(cfg,attempt){
    - No challenge repeats within a match.
    - Weighted sampling without replacement: never-/least-played and
      not-recently-played challenges are strongly favored, using history
-     persisted on the host/solo device. Repeat sessions cycle the full 32.
+     persisted on the host/solo device. Repeat sessions cycle the full 31.
    - Levels trend harder by tier but are shuffled inside the tier, so the
      ramp is not a predictable staircase. Rematches nudge levels up.     */
 function levelPools(rounds){
@@ -716,36 +722,7 @@ const CHALLENGES=[
    tapCtl(ctx,"NOW!",tap);svg.addEventListener("pointerdown",tap);
    return()=>({v:done??9999});}},
 
-/* 9 ─ Repeat a rhythm */
-{id:"rhythm",name:"Repeat the rhythm",family:"Timing",unit:"ms",
- gen(rng,l){const n=3+Math.min(3,l-1),beats=[0];let t=0;
-   for(let i=1;i<n;i++){t+=pickR(rng,[380,520,660,840])*(l>=4?.82:1);beats.push(Math.round(t));}
-   return baseCfg("rhythm",l,rng,200,16,{beats,prompt:"Repeat the rhythm",
-     truth:`${n} taps, same gaps`,sub:"Listen first… then tap it back."});},
- error(c,a){const taps=a.taps||[];if(taps.length!==c.beats.length)return c.range*1.2+Math.abs(taps.length-c.beats.length)*60;
-   return taps.reduce((s,t,i)=>s+Math.abs((t-taps[0])-c.beats[i]),0)/taps.length;},
- result:(c,a,e)=>`avg ${fmt(e,0)}ms off the beat`,
- perfect:c=>({taps:c.beats.slice()}),poor:c=>({taps:c.beats.map(b=>b*1.45)}),
- render(ctx){const c=ctx.cfg;let phase="listen",taps=[],flash=0;
-   const svg=setSVG(ctx.stage,"");
-   const draw=()=>{const on=Date.now()-flash<170;
-     svg.innerHTML=`<circle cx="400" cy="300" r="${on?128:112}" fill="${on?"#FFB38A":"#FFF6EA"}" stroke="#2B2B2B" stroke-width="8"/>`+
-      (phase==="listen"
-        ?`<g stroke="#2B2B2B" stroke-width="9" stroke-linecap="round" fill="#2B2B2B">
-            <path d="M432 238v86M432 238l34 14" fill="none"/>
-            <ellipse cx="410" cy="330" rx="25" ry="17" transform="rotate(-18 410 330)"/></g>`
-        :svgText(400,318,"TAP",54))+
-      svgText(400,510,phase==="listen"?"listen…":`your turn: ${taps.length} / ${c.beats.length}`,34,"#6E6358");};
-   draw();
-   c.beats.forEach(b=>ctx.later(()=>{flash=Date.now();note(660,{dur:.18,gain:.18,harmonic:true});draw();},650+b));
-   ctx.later(()=>{phase="tap";draw();},650+c.beats[c.beats.length-1]+750);
-   const tap=()=>{if(phase!=="tap")return;flash=Date.now();note(520,{dur:.13,gain:.15,harmonic:true});
-     taps.push(Math.round(performance.now()));draw();
-     if(taps.length>=c.beats.length)ctx.later(()=>ctx.submit({taps:taps.map(t=>t-taps[0])}),250);};
-   tapCtl(ctx,"TAP THE BEAT",tap);svg.addEventListener("pointerdown",tap);
-   return()=>({taps:taps.length?taps.map(t=>t-taps[0]):[]});}},
-
-/* 10 ─ Tap exactly N falling balls */
+/* 9 ─ Tap exactly N falling balls */
 {id:"tapn",name:"Tap exactly N balls",family:"Wildcard",unit:" balls",
  gen(rng,l){const n=[8,10,13,17,22][l-1]+ri(rng,0,3),colors=["#FFB38A","#2EC4B6","#FFD968","#C9B8F5"];
    const targetColor=ri(rng,0,3),balls=[],total=n+6,decoys=l===1?0:4+l*3;
@@ -779,7 +756,7 @@ const CHALLENGES=[
    tapCtl(ctx,"Done — that's my count",()=>ctx.submit({count,ms:Math.round(performance.now()-t0)}));
    return()=>({count,ms:Math.round(performance.now()-t0)});}},
 
-/* 11 ─ Estimate the dot count */
+/* 10 ─ Estimate the dot count */
 {id:"dots",name:"Count the dots",family:"Estimation",unit:"%",
  gen(rng,l){const n=[16,34,70,130,210][l-1]+ri(rng,0,[8,16,30,50,70][l-1]);
    const pts=Array.from({length:n},()=>[ri(rng,50,750),ri(rng,45,500)]);
@@ -795,7 +772,7 @@ const CHALLENGES=[
    const s=sliderCtl(ctx,{min:1,max:Math.ceil(c.n*2.2),val:Math.round(c.n*.6),format:v=>v+" dots"});
    return()=>({v:s.get()});}},
 
-/* 12 ─ Memory grid */
+/* 11 ─ Memory grid */
 {id:"memory",name:"Memory grid",family:"Memory",unit:" cells",
  gen(rng,l){const size=l===1?3:l<=3?4:5,count=[3,4,5,7,9][l-1],cells=new Set();
    while(cells.size<count)cells.add(ri(rng,0,size*size-1));
@@ -823,7 +800,7 @@ const CHALLENGES=[
    lockBtn(ctx).onclick=()=>ctx.submit({cells:[...sel]});
    return()=>({cells:[...sel]});}},
 
-/* 13 ─ Place a block an exact distance (2D version of the 3D original) */
+/* 12 ─ Place a block an exact distance (2D version of the 3D original) */
 {id:"distance",name:"Place the block",family:"Precision",unit:"m",
  gen(rng,l){const scale=34,dist=ri(rng,5,15);
    return baseCfg("distance",l,rng,6,13,{dist,scale,x0:110,prompt:`Place it ${dist}m away`,
@@ -846,7 +823,7 @@ const CHALLENGES=[
    lockBtn(ctx).onclick=()=>ctx.submit({v:Math.round(x)});
    return()=>({v:Math.round(x)});}},
 
-/* 14 ─ Estimate a tower's height */
+/* 13 ─ Estimate a tower's height */
 {id:"tower",name:"How tall is the tower?",family:"Estimation",unit:"%",
  gen(rng,l){const h=ri(rng,14,72);return baseCfg("tower",l,rng,35,13,{h,
    prompt:"How tall is the tower?",truth:`${h} metres`,
@@ -867,7 +844,7 @@ const CHALLENGES=[
    const s=sliderCtl(ctx,{min:4,max:110,val:30,format:v=>v+" m"});
    return()=>({v:s.get()});}},
 
-/* 15 ─ Stack blocks to an exact height */
+/* 14 ─ Stack blocks to an exact height */
 {id:"stack",name:"Stack to the height",family:"Timing",unit:" blocks",
  gen(rng,l){const target=ri(rng,6,14);return baseCfg("stack",l,rng,2,13,{target,
    prompt:`Stack ${target} blocks high`,truth:`${target} blocks`,
@@ -895,7 +872,7 @@ const CHALLENGES=[
      onStart:()=>{growing=true;},onRelease:()=>{growing=false;ctx.submit({v:+h.toFixed(2)});}});
    return()=>({v:+h.toFixed(2)});}},
 
-/* 16 ─ Cut a cake into equal halves */
+/* 15 ─ Cut a cake into equal halves */
 {id:"cake",name:"Cut the cake in half",family:"Precision",unit:"%",
  gen(rng,l){const ang=ri(rng,0,170);return baseCfg("cake",l,rng,25,12,{ang,r:215,cx:400,cy:320,
    prompt:"Cut the cake in half",truth:"two equal halves",
@@ -920,7 +897,7 @@ const CHALLENGES=[
    lockBtn(ctx,"Cut it!").onclick=()=>ctx.submit({v:Math.round(off)});
    return()=>({v:Math.round(off)});}},
 
-/* 17 ─ Fill a glass to exactly X% */
+/* 16 ─ Fill a glass to exactly X% */
 {id:"fill",name:"Fill the glass",family:"Timing",unit:" pts",
  gen(rng,l){const target=pickR(rng,[25,35,40,50,60,65,75,80]);
    return baseCfg("fill",l,rng,25,12,{target,rate:11+l*3.2,prompt:`Fill it to ${target}%`,
@@ -946,7 +923,7 @@ const CHALLENGES=[
      onStart:()=>{pouring=true;},onRelease:()=>{pouring=false;draw();ctx.submit({v:+pct.toFixed(1)});}});
    return()=>({v:+pct.toFixed(1)});}},
 
-/* 18 ─ Match a color / hue */
+/* 17 ─ Match a color / hue */
 {id:"color",name:"Match the color",family:"Precision",unit:"° hue",
  gen(rng,l){const hue=ri(rng,0,359);return baseCfg("color",l,rng,40,14,{hue,
    prompt:"Match the color",truth:"the target color",
@@ -964,6 +941,36 @@ const CHALLENGES=[
    const s=sliderCtl(ctx,{min:0,max:359,val:mine,format:v=>"hue "+v+"°",
      onChange:v=>{mine=v;draw();}});
    return()=>({v:s.get()});}},
+
+/* 18 ─ Match a pitch */
+{id:"pitch",name:"Match the pitch",family:"Precision",unit:"%",
+ gen(rng,l){const freq=Math.round(220*Math.pow(2,rf(rng,0,2)));
+   return baseCfg("pitch",l,rng,25,18,{freq,plays:[99,4,3,2,1][l-1],
+     prompt:"Match the pitch",truth:"the target note",
+     sub:"Play the target, slide, play yours. Sound on!"});},
+ error:(c,a)=>Math.abs((a.v??0)-c.freq)/c.freq*100,
+ result:(c,a,e)=>`${fmt(e,0)}% off the note`,
+ perfect:c=>({v:c.freq}),poor:c=>({v:Math.round(c.freq*1.6)}),
+ render(ctx){const c=ctx.cfg;let mine=Math.round(c.freq*.72),playsLeft=c.plays;
+   const svg=setSVG(ctx.stage,"");
+   const wave=(f,y,color)=>{let d="M 90 "+y;for(let x=90;x<=710;x+=10)
+       d+=` L ${x} ${y+Math.sin(x/620*Math.PI*2*(f/110))*34}`;return `<path d="${d}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"/>`;};
+   const draw=()=>{svg.innerHTML=wave(c.freq,190,"#EADBC6")+wave(mine,400,"#2B2B2B")+
+     svgText(400,110,"target note",30,"#6E6358")+svgText(400,540,"your note",30);};
+   draw();
+   ctx.controls.innerHTML=`<div class="ctl-group" style="flex-wrap:wrap">
+     <button class="btn" id="playT">${icon("play")} Target${c.plays<90?" ("+playsLeft+")":""}</button>
+     <button class="btn" id="playM">${icon("play")} Mine</button>
+     <input type="range" id="sl" min="0" max="1000" value="${Math.round(Math.log2(mine/180)/Math.log2(1100/180)*1000)}" aria-label="Pitch">
+     </div><button class="btn primary" id="lockBtn">Lock it in</button>`;
+   const sl=ctx.controls.querySelector("#sl"),pt=ctx.controls.querySelector("#playT");
+   sl.addEventListener("input",()=>{mine=Math.round(180*Math.pow(1100/180,sl.value/1000));draw();});
+   pt.onclick=()=>{if(playsLeft<=0)return;playsLeft--;
+     if(!tone(c.freq))pt.innerHTML=icon("volumeOff")+" sound is off";
+     else if(c.plays<90)pt.innerHTML=icon("play")+" Target ("+playsLeft+")";};
+   ctx.controls.querySelector("#playM").onclick=()=>tone(mine);
+   ctx.controls.querySelector("#lockBtn").onclick=()=>ctx.submit({v:mine});
+   return()=>({v:mine});}},
 
 /* 19 ─ Jump onto a line (2D runner version) */
 {id:"jump",name:"Jump onto the line",family:"Timing",unit:" studs",
@@ -1221,24 +1228,35 @@ const CHALLENGES=[
  poor:c=>({v:Math.sqrt((c.dist+11)/c.k)}),
  render(ctx){const c=ctx.cfg;let power=0,charging=false,flight=null,t0=0;
    const svg=setSVG(ctx.stage,""),ox=120,oy=520,px=33,landX=()=>ox+c.k*power*power*px;
-   const draw=()=>{let ball="";
-     if(flight!=null){const t=clamp((performance.now()-flight)/900,0,1);
-       ball=`<circle cx="${ox+(landX()-ox)*t}" cy="${oy-Math.sin(t*Math.PI)*(110+power*1.9)}" r="25" fill="#2B2B2B"/>`;}
+   const arcY=t=>oy-Math.sin(t*Math.PI)*(110+power*1.9);
+   const draw=()=>{let ball="",trail="",land="";
+     if(flight!=null){const t=clamp((performance.now()-flight)/950,0,1),lx=landX();
+       for(let i=0;i<=10;i++){const tt=t*i/10;
+         trail+=`<circle cx="${ox+(lx-ox)*tt}" cy="${arcY(tt)}" r="6" fill="#FFB38A" stroke="#2B2B2B" stroke-width="2.5"/>`;}
+       ball=`<circle cx="${ox+(lx-ox)*t}" cy="${arcY(t)}" r="25" fill="#2B2B2B"/>`;
+       if(t>=1){const studs=c.k*power*power;
+         land=`<line x1="${lx}" y1="470" x2="${lx}" y2="548" stroke="#2B2B2B" stroke-width="6"/>`+
+          `<circle cx="${lx}" cy="520" r="13" fill="#FFB38A" stroke="#2B2B2B" stroke-width="5"/>`+
+          svgText(clamp(lx,120,680),452,fmt(studs)+" studs",32);}}
      svg.innerHTML=`<rect x="40" y="520" width="720" height="28" rx="14" fill="#EADBC6" stroke="#2B2B2B" stroke-width="5"/>`+
       `<line x1="${ox+c.dist*px}" y1="520" x2="${ox+c.dist*px}" y2="408" stroke="#2B2B2B" stroke-width="7"/>`+
       `<path d="M ${ox+c.dist*px} 408 L ${ox+c.dist*px+58} 430 L ${ox+c.dist*px} 452 Z" fill="#2EC4B6" stroke="#2B2B2B" stroke-width="5"/>`+
       `<circle cx="${ox}" cy="${oy-8}" r="44" fill="#6E6358" stroke="#2B2B2B" stroke-width="7"/>`+
-      `<rect x="${ox-8}" y="${oy-72}" width="118" height="46" rx="23" fill="#2B2B2B" transform="rotate(-32 ${ox} ${oy-40})"/>`+ball+
+      `<rect x="${ox-8}" y="${oy-72}" width="118" height="46" rx="23" fill="#2B2B2B" transform="rotate(-32 ${ox} ${oy-40})"/>`+trail+ball+land+
       `<rect x="250" y="66" width="360" height="34" rx="17" fill="#FFF6EA" stroke="#2B2B2B" stroke-width="6"/>`+
       `<rect x="256" y="72" width="${348*power/100}" height="22" rx="11" fill="#FFB38A"/>`+
       svgText(430,140,"power",26,"#6E6358");};
    draw();
-   ctx.frame(function loop(){if(charging){const t=(performance.now()-t0)/1000;
-       power=clamp(t*42*(c.level>=4?1+.16*Math.sin(t*7):1),0,100);draw();}ctx.frame(loop);});
+   ctx.frame(function loop(){
+     if(charging){const t=(performance.now()-t0)/1000;
+       power=clamp(t*42*(c.level>=4?1+.16*Math.sin(t*7):1),0,100);draw();}
+     else if(flight!=null)draw(); // keep redrawing the projectile + landing
+     ctx.frame(loop);});
    holdCtl(ctx,{label:"HOLD TO CHARGE",holdingLabel:"FIRE!",
-     onStart:()=>{charging=true;t0=performance.now();power=0;},
-     onRelease:()=>{charging=false;flight=performance.now();
-       ctx.later(()=>ctx.submit({v:Math.round(power)}),1000);}});
+     onStart:()=>{if(flight!=null)return;charging=true;t0=performance.now();power=0;},
+     onRelease:()=>{if(!charging)return;charging=false;flight=performance.now();draw();
+       note(150,{dur:.4,gain:.3,slideTo:55});buzz(20);
+       ctx.later(()=>ctx.submit({v:Math.round(power)}),1600);}});
    return()=>({v:Math.round(power)});}},
 
 /* 29 ─ Slice a fruit through the center */
@@ -1469,34 +1487,32 @@ function confetti(stage){
 function renderReveal(cfg,entries,isFinal){
   clearAttemptTimers();
   const{stage,controls,timer}=gameShell(roundMeta(cfg),
-    CH_BY_ID[cfg.id].name+" — reveal",
-    "");
+    "Answer: "+cfg.truth,"");
   timer.style.width="100%";stage.classList.add("scrollable");
-  // Rank by total score (accuracy + speed), closest breaks ties.
   const ranked=[...entries].sort((a,b)=>(b.score-a.score)||(a.eff-b.eff));
   ranked.forEach((e,i)=>e.rank=i+1);
-  const display=[...ranked].reverse(); // lowest score first, winner last (doc 7.2)
+  const display=[...ranked].reverse(); // lowest first, winner last
+  const totals={};S.players.forEach(p=>totals[p.id]=p.total||0);
   const me=entries.find(e=>e.id===S.myId);
   stage.innerHTML=`<div class="reveal-list">
-    <div class="truth-banner">Answer: ${esc(cfg.truth)}</div>
     ${display.map((e,i)=>`<div class="rrow ${e.id===S.myId?"me":""} ${e.tier==="NAILED IT"?"nailed":""}"
-        style="animation-delay:${(i*.32).toFixed(2)}s">
+        style="animation-delay:${(i*.13).toFixed(2)}s">
       <span class="rank">${e.rank}</span>
       <span class="avatar ${e.id===S.myId?"you":""}" style="${e.id===S.myId?"":`background:${e.color}`}">
         ${e.id===S.myId?"YOU":esc((e.name||"?")[0].toUpperCase())}</span>
-      <span>${esc(e.name)}${e.ghost?' <span class="tag">Ghost</span>':""}<br>
-        <span class="err">${esc(e.text)}${e.solveMs!=null?`${e.text?" · ":""}${fmt(e.solveMs/1000)}s`:""}${e.speedBonus?` · speed +${e.speedBonus*(cfg.double?2:1)}`:""}</span></span>
-      <span class="errbar"><i style="width:${clamp(100-e.ratio*130,3,100)}%"></i></span>
-      <span class="score">${e.score}<span class="tier">${esc(e.tier)}</span></span>
+      <span class="who">${esc(e.name)}${e.ghost?' <span class="tag">Ghost</span>':""}
+        <span class="err">${esc(e.text)}${e.tier==="NAILED IT"?" · NAILED IT":""}</span></span>
+      <span class="score">+${e.score}</span>
+      <span class="tot">${totals[e.id]!=null?totals[e.id]:""}</span>
     </div>`).join("")}
   </div>`;
-  updatePlayersStrip();
+  const strip=$("#playersStrip");if(strip)strip.innerHTML="";
   if(me){if(me.tier==="NAILED IT"){sndNailed();confetti(stage);}else sndTier(me.ratio);}
   if(S.mode==="guest"){
     controls.innerHTML=`<div class="chip sand" style="align-self:center">${isFinal?"Final scores…":"Waiting for host…"}</div>`;
   }else{
     controls.innerHTML=`<button class="btn primary" id="nextBtn">${isFinal?icon("trophy")+" Final podium":"Next round →"}</button>`;
-    $("#nextBtn").onclick=()=>{sndPop();isFinal?showPodium():advanceRound();};
+    $("#nextBtn").onclick=()=>{isFinal?showPodium():advanceRound();};
   }
 }
 function showPodium(){
@@ -1519,10 +1535,10 @@ function showPodium(){
       <span class="rank">${i+1}</span>
       <span class="avatar ${p.id===S.myId?"you":""}" style="${p.id===S.myId?"":`background:${p.color}`}">
         ${p.id===S.myId?"YOU":esc((p.name||"?")[0].toUpperCase())}</span>
-      <span>${esc(p.name)}${p.ghost?' <span class="tag">Ghost</span>':""}</span>
-      <span class="score">${p.total||0}<span class="tier">points</span></span></div>`).join("")}
+      <span class="who">${esc(p.name)}${p.ghost?' <span class="tag">Ghost</span>':""}</span>
+      <span class="score">${p.total||0}</span></div>`).join("")}
   </div>`;
-  updatePlayersStrip();sndNailed();confetti(stage);
+  const strip2=$("#playersStrip");if(strip2)strip2.innerHTML="";sndNailed();confetti(stage);
   if(S.mode==="guest"){
     controls.innerHTML=`<div class="chip sand" style="align-self:center">Waiting for host…</div>
       <button class="btn ghosty" id="leaveBtn">Leave room</button>`;
@@ -1546,9 +1562,10 @@ function startMatch(){
   recordHistory(S.plan);
   S.players=S.players.filter(p=>!p.ghost);
   S.players.forEach(p=>p.total=0);
-  if(S.mode==="solo")S.players.push(...makeGhosts(7,Math.floor(Math.random()*5)));
-  if(S.mode==="host"&&S.fillGhosts&&S.players.length<8)
-    S.players.push(...makeGhosts(8-S.players.length,Math.floor(Math.random()*5)));
+  const wantGhosts=clamp(S.ghostCount!=null?S.ghostCount:7,0,11);
+  const room=Math.max(0,12-S.players.length);
+  if(S.mode==="solo"||S.mode==="host")
+    S.players.push(...makeGhosts(Math.min(wantGhosts,room),Math.floor(Math.random()*5)));
   S.roundIdx=0;
   startRound();
 }
@@ -1592,9 +1609,9 @@ function finishRound(){
 function advanceRound(){S.roundIdx++;startRound();}
 
 /* ---------- solo entry ---------- */
-function startSolo(rounds){
+function startSolo(rounds,ghostCount){
   clearAttemptTimers();teardownPeer();
-  S={mode:"solo",myId:"me",rounds,timers:[],intervals:[],rafs:[],
+  S={mode:"solo",myId:"me",rounds,ghostCount:ghostCount!=null?ghostCount:7,timers:[],intervals:[],rafs:[],
      players:[{id:"me",name:myName(),color:COLORS[0],total:0}]};
   startMatch();
 }
@@ -1611,7 +1628,7 @@ function broadcast(msg){
   S.conns.forEach(c=>{try{if(c.open)c.send(msg);}catch(e){}});
 }
 function broadcastLobby(){
-  broadcast({type:"lobby",players:S.players.filter(p=>!p.ghost),rounds:S.rounds,code:S.code});
+  broadcast({type:"lobby",players:S.players.filter(p=>!p.ghost),rounds:S.rounds,ghostCount:S.ghostCount,code:S.code});
 }
 function inviteLink(){
   if(location.protocol==="file:")return "Room code: "+S.code;
@@ -1654,7 +1671,7 @@ function hostRoom(name){
   if(!peerReady()){renderHome("Multiplayer didn't load. Solo still works.");return;}
   clearAttemptTimers();teardownPeer();
   const code=genCode();
-  S={mode:"host",myId:"host",code,rounds:9,fillGhosts:true,timers:[],intervals:[],rafs:[],
+  S={mode:"host",myId:"host",code,rounds:9,ghostCount:store.get("ghostCount",7),timers:[],intervals:[],rafs:[],
      conns:new Map(),players:[{id:"host",name,host:true,color:COLORS[0],total:0}]};
   renderConnecting("Creating room…","");
   const mine=S;
@@ -1693,7 +1710,7 @@ function hostOnMessage(conn,msg){
       color:COLORS[S.players.length%COLORS.length],total:0});
     else{existing.away=false;existing.name=cleanName(msg.name);}
     S.conns.set(conn.peer,conn);
-    conn.send({type:"welcome",myId:conn.peer,code:S.code,rounds:S.rounds,
+    conn.send({type:"welcome",myId:conn.peer,code:S.code,rounds:S.rounds,ghostCount:S.ghostCount,
       players:S.players.filter(p=>!p.ghost)});
     broadcastLobby();
     if($("#lobbyPlayers"))renderLobby();
@@ -1752,9 +1769,9 @@ function joinRoom(name,code){
 function guestOnMessage(msg){
   if(!msg||typeof msg!=="object"||!S)return;
   if(msg.type==="welcome"){
-    S.myId=msg.myId;S.code=msg.code;S.rounds=msg.rounds;S.players=msg.players;renderLobby();
+    S.myId=msg.myId;S.code=msg.code;S.rounds=msg.rounds;S.ghostCount=msg.ghostCount;S.players=msg.players;renderLobby();
   }else if(msg.type==="lobby"){
-    S.players=msg.players;S.rounds=msg.rounds;
+    S.players=msg.players;S.rounds=msg.rounds;S.ghostCount=msg.ghostCount;
     if(S.myId)renderLobby();
   }else if(msg.type==="busy"){
     renderHome("Match already started.");
@@ -1813,12 +1830,13 @@ function renderLobby(){
         ${[[3,"Quick · 3"],[9,"Classic · 9"],[15,"Marathon · 15"]].map(([n,l])=>
           `<button data-rounds="${n}" class="${S.rounds===n?"on":""}">${l}</button>`).join("")}
       </div>
-      <label style="display:flex;gap:10px;align-items:center;text-align:left;cursor:pointer">
-        <input type="checkbox" id="ghostToggle" ${S.fillGhosts?"checked":""} style="width:26px;height:26px;accent-color:var(--teal-dark)">
-        Add Ghost players</label>
+      <label style="text-align:left">${icon("ghost")} Ghosts</label>
+      <div class="seg" id="ghostSeg">
+        ${[0,3,5,7].map(n=>`<button data-ghosts="${n}" class="${(S.ghostCount!=null?S.ghostCount:7)===n?"on":""}">${n}</button>`).join("")}
+      </div>
       <button class="btn primary big" id="startBtn" style="margin-top:14px">
         ${icon("play")} Start · ${S.rounds} rounds</button>`
-      :`<p class="chip sand">${icon("clock")} Waiting for host…</p>`}
+      :`<p class="chip sand">${icon("clock")} Waiting for host…</p><p class="chip sand">${icon("ghost")} Ghosts: ${S.ghostCount!=null?S.ghostCount:7}</p>`}
       <button class="btn ghosty" id="leaveBtn" style="margin-top:12px">${isHost?"End room":"Leave room"}</button>
     </section></div>`;
   $("#copyBtn").onclick=async()=>{
@@ -1831,13 +1849,15 @@ function renderLobby(){
   if(isHost){
     screenEl.querySelectorAll("#roundsSeg button").forEach(b=>b.onclick=()=>{
       S.rounds=+b.dataset.rounds;sndPop();broadcastLobby();renderLobby();});
-    $("#ghostToggle").onchange=e=>{S.fillGhosts=e.target.checked;};
-    $("#startBtn").onclick=()=>{sndPop();startMatch();};
+    screenEl.querySelectorAll("#ghostSeg button").forEach(b=>b.onclick=()=>{
+      S.ghostCount=+b.dataset.ghosts;store.set("ghostCount",S.ghostCount);
+      broadcastLobby();renderLobby();});
+    $("#startBtn").onclick=()=>{startMatch();};
   }
 }
 
 /* ---------- home ---------- */
-let soloRounds=9;
+let soloRounds=9,soloGhosts=store.get("ghostCount",7);
 function renderHome(errorMsg){
   setPlaying(false,"");
   const params=new URLSearchParams(location.search);
@@ -1867,25 +1887,31 @@ function renderHome(errorMsg){
           ${[[3,"Quick · 3"],[9,"Classic · 9"],[15,"Marathon · 15"]].map(([n,l])=>
             `<button data-rounds="${n}" class="${soloRounds===n?"on":""}">${l}</button>`).join("")}
         </div>
+        <label>${icon("ghost")} Ghosts</label>
+        <div class="seg" id="soloGhostSeg">
+          ${[0,3,5,7].map(n=>`<button data-ghosts="${n}" class="${soloGhosts===n?"on":""}">${n}</button>`).join("")}
+        </div>
         <div class="row" style="margin-top:16px"><button class="btn primary" id="soloBtn">${icon("play")} Play solo</button></div>
       </section>
     </div>
     <p class="hero" style="margin-top:18px">31 challenges · final round ×2</p>
   </div>`;
   const nameVal=()=>{const n=cleanName($("#nameInput").value);store.set("name",n);return n;};
-  $("#createBtn").onclick=()=>{sndPop();hostRoom(nameVal());};
-  $("#joinBtn").onclick=()=>{sndPop();joinRoom(nameVal(),$("#codeInput").value);};
+  $("#createBtn").onclick=()=>{hostRoom(nameVal());};
+  $("#joinBtn").onclick=()=>{joinRoom(nameVal(),$("#codeInput").value);};
   $("#codeInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("#joinBtn").click();});
   screenEl.querySelectorAll("#soloSeg button").forEach(b=>b.onclick=()=>{
     soloRounds=+b.dataset.rounds;nameVal();renderHome();});
-  $("#soloBtn").onclick=()=>{nameVal();sndPop();startSolo(soloRounds);};
+  screenEl.querySelectorAll("#soloGhostSeg button").forEach(b=>b.onclick=()=>{
+    soloGhosts=+b.dataset.ghosts;store.set("ghostCount",soloGhosts);nameVal();renderHome();});
+  $("#soloBtn").onclick=()=>{nameVal();startSolo(soloRounds,soloGhosts);};
   if(roomParam)$("#nameInput").focus();
 }
 
 /* ---------- chrome + init ---------- */
 function syncMute(){$("#muteBtn").innerHTML=icon(muted?"volumeOff":"volume");
   $("#homeBtn").innerHTML=icon("home");}
-$("#muteBtn").onclick=()=>{muted=!muted;store.set("muted",muted);syncMute();if(!muted){unlockAudio();sndPop();}};
+$("#muteBtn").onclick=()=>{muted=!muted;syncMute();if(!muted){unlockAudio();sndPop();}};
 $("#homeBtn").onclick=goHome;
 $("#logoBtn").onclick=goHome;
 /* Mobile long-press must never select text or pop the callout mid-game
