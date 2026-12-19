@@ -17,6 +17,7 @@
   --topbar:52px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;padding:0}
 body{background:var(--cream);color:var(--charcoal);
   font-family:ui-rounded,"SF Pro Rounded","Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -305,14 +306,25 @@ document.addEventListener("visibilitychange",()=>{
   if(!document.hidden&&audioCtx&&audioCtx.state!=="running"&&!muted)audioCtx.resume();});
 function note(freq,o){
   o=o||{};const c=ac();if(!c)return;
+  // iOS can leave the context suspended/interrupted; scheduling into a
+  // suspended context can swallow the note, so resume first, then play.
+  if(c.state!=="running"&&!o._resumed){
+    o._resumed=true;
+    const go=()=>note(freq,o);
+    if(c.resume)c.resume().then(go).catch(go);else go();
+    return;
+  }
   const t=c.currentTime+(o.when||0),dur=o.dur||.16,gain=o.gain||.16;
   const osc=c.createOscillator(),g=c.createGain(),f=c.createBiquadFilter();
   osc.type=o.type||"sine";osc.frequency.setValueAtTime(freq,t);
   if(o.slideTo)osc.frequency.exponentialRampToValueAtTime(o.slideTo,t+dur);
   f.type="lowpass";f.frequency.value=4200;
   g.gain.setValueAtTime(0,t);
-  g.gain.linearRampToValueAtTime(gain,t+.008);
-  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  g.gain.linearRampToValueAtTime(gain,t+.012);
+  if(o.sustain){ // hold full volume, release at the end (pitch notes)
+    g.gain.setValueAtTime(gain,t+Math.max(.02,dur-.18));
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  }else g.gain.exponentialRampToValueAtTime(.0001,t+dur);
   osc.connect(f);f.connect(g);g.connect(masterGain);
   osc.start(t);osc.stop(t+dur+.03);
   if(o.harmonic)note(freq*2,{dur:dur*.55,gain:gain*.28,when:o.when,type:"sine"});
@@ -324,9 +336,14 @@ const sndLock=()=>{note(392,{dur:.14,gain:.17,harmonic:true});
 const sndNailed=()=>{[523,659,784,1047].forEach((f,i)=>
   note(f,{dur:.34,gain:.17,when:i*.085,harmonic:true}));buzz([28,40,28]);};
 const sndTier=r=>note(392+clamp(1-r,0,1)*392,{dur:.22,gain:.15,harmonic:true});
-function tone(freq,dur=.8){
+function tone(freq,dur=1.1){
   if(muted||!ac())return false;
-  note(freq,{dur,gain:.22,harmonic:true});return true;
+  // Loud, sustained, harmonic-rich: a quiet pure sine at 220Hz is
+  // nearly inaudible on a phone speaker.
+  note(freq,{dur,gain:.55,sustain:true});
+  note(freq*2,{dur,gain:.30,sustain:true});
+  note(freq*3,{dur:dur*.8,gain:.12,sustain:true});
+  return true;
 }
 
 /* ---------------- scoring (design doc 3.2) ---------------- */
@@ -972,9 +989,9 @@ const CHALLENGES=[
    const sl=ctx.controls.querySelector("#sl"),pt=ctx.controls.querySelector("#playT");
    sl.addEventListener("input",()=>{mine=Math.round(180*Math.pow(1100/180,sl.value/1000));draw();});
    pt.onclick=()=>{if(playsLeft<=0)return;playsLeft--;
-     if(!tone(c.freq,.85))pt.innerHTML=icon("volumeOff")+" sound is off";
+     if(!tone(c.freq))pt.innerHTML=icon("volumeOff")+" sound is off";
      else if(c.plays<90)pt.innerHTML=icon("play")+" Target ("+playsLeft+")";};
-   ctx.controls.querySelector("#playM").onclick=()=>tone(mine,.85);
+   ctx.controls.querySelector("#playM").onclick=()=>tone(mine);
    ctx.controls.querySelector("#lockBtn").onclick=()=>ctx.submit({v:mine});
    return()=>({v:mine});}},
 
