@@ -1401,7 +1401,7 @@ function roundMeta(cfg){
   bits.push(`<span class="chip sand">Round ${S.roundIdx+1} / ${S.plan.length}</span>`);
   bits.push(`<span class="chip peach">${esc(CH_BY_ID[cfg.id].name)}</span>`);
   bits.push(`<span class="chip">Level ${cfg.level} · ${LEVEL_NAME[cfg.level]}</span>`);
-  if(cfg.double)bits.push(`<span class="chip gold">${icon("star")} Double points</span>`);
+  if(cfg.double)bits.push(`<span class="chip gold">${icon("star")} ×2 points</span>`);
   return bits.join("");
 }
 
@@ -1409,7 +1409,7 @@ function roundMeta(cfg){
 function showIntro(cfg,then){
   clearAttemptTimers();
   const{stage,controls,timer}=gameShell(roundMeta(cfg),cfg.prompt,cfg.sub);
-  stage.innerHTML=`<div class="overlay"><div class="chip peach">${esc(CH_BY_ID[cfg.id].family)} · Level ${cfg.level}</div>
+  stage.innerHTML=`<div class="overlay">
     <div class="big-num pop">${esc(cfg.prompt)}</div>
     <div class="muted" style="font-weight:800">${esc(cfg.sub||"")}</div></div>`;
   controls.innerHTML=`<div class="chip sand" style="align-self:center">Get ready…</div>`;
@@ -1435,7 +1435,7 @@ function showAttempt(cfg,onSubmit){
       ov.innerHTML=`<div class="big-num pop">Locked in!</div>
         <div class="muted" style="font-weight:800" id="waitLine">Waiting for everyone…</div>`;
       stage.appendChild(ov);
-      controls.innerHTML=`<div class="chip sand" style="align-self:center">✓ Attempt locked</div>`;
+      controls.innerHTML=`<div class="chip sand" style="align-self:center">Locked</div>`;
       onSubmit(attempt||{});
     }};
   try{getAttempt=CH_BY_ID[cfg.id].render(ctx)||getAttempt;}
@@ -1467,7 +1467,7 @@ function ghostResult(cfg){
   const speedBonus=speedBonusFor(cfg,{solveMs},accuracyScore);
   let score=accuracyScore+tier.bonus+speedBonus;if(cfg.double)score*=2;
   return{error:eff,eff,ratio,tier:tier.name,score,accuracyScore,speedBonus,
-         solveMs,speedEligible:!NO_SPEED.has(cfg.id),text:"Ghost attempt"};
+         solveMs,speedEligible:!NO_SPEED.has(cfg.id),text:""};
 }
 
 /* ---------- reveal & podium ---------- */
@@ -1483,8 +1483,7 @@ function renderReveal(cfg,entries,isFinal){
   clearAttemptTimers();
   const{stage,controls,timer}=gameShell(roundMeta(cfg),
     CH_BY_ID[cfg.id].name+" — reveal",
-    NO_SPEED.has(cfg.id)?"Closest wins — timing is the challenge here."
-                        :"Closest wins, speed adds a bonus. Teal is the true answer.");
+    "");
   timer.style.width="100%";stage.classList.add("scrollable");
   // Rank by total score (accuracy + speed), closest breaks ties.
   const ranked=[...entries].sort((a,b)=>(b.score-a.score)||(a.eff-b.eff));
@@ -1492,14 +1491,14 @@ function renderReveal(cfg,entries,isFinal){
   const display=[...ranked].reverse(); // lowest score first, winner last (doc 7.2)
   const me=entries.find(e=>e.id===S.myId);
   stage.innerHTML=`<div class="reveal-list">
-    <div class="truth-banner">True answer: ${esc(cfg.truth)}</div>
+    <div class="truth-banner">Answer: ${esc(cfg.truth)}</div>
     ${display.map((e,i)=>`<div class="rrow ${e.id===S.myId?"me":""} ${e.tier==="NAILED IT"?"nailed":""}"
         style="animation-delay:${(i*.32).toFixed(2)}s">
       <span class="rank">${e.rank}</span>
       <span class="avatar ${e.id===S.myId?"you":""}" style="${e.id===S.myId?"":`background:${e.color}`}">
         ${e.id===S.myId?"YOU":esc((e.name||"?")[0].toUpperCase())}</span>
       <span>${esc(e.name)}${e.ghost?' <span class="tag">Ghost</span>':""}<br>
-        <span class="err">${esc(e.text)}${e.solveMs!=null?` · ${fmt(e.solveMs/1000)}s`:""}${e.speedBonus?` · speed +${e.speedBonus*(cfg.double?2:1)}`:""}</span></span>
+        <span class="err">${esc(e.text)}${e.solveMs!=null?`${e.text?" · ":""}${fmt(e.solveMs/1000)}s`:""}${e.speedBonus?` · speed +${e.speedBonus*(cfg.double?2:1)}`:""}</span></span>
       <span class="errbar"><i style="width:${clamp(100-e.ratio*130,3,100)}%"></i></span>
       <span class="score">${e.score}<span class="tier">${esc(e.tier)}</span></span>
     </div>`).join("")}
@@ -1507,7 +1506,7 @@ function renderReveal(cfg,entries,isFinal){
   updatePlayersStrip();
   if(me){if(me.tier==="NAILED IT"){sndNailed();confetti(stage);}else sndTier(me.ratio);}
   if(S.mode==="guest"){
-    controls.innerHTML=`<div class="chip sand" style="align-self:center">${isFinal?"Final scores coming up…":"Waiting for the host…"}</div>`;
+    controls.innerHTML=`<div class="chip sand" style="align-self:center">${isFinal?"Final scores…":"Waiting for host…"}</div>`;
   }else{
     controls.innerHTML=`<button class="btn primary" id="nextBtn">${isFinal?icon("trophy")+" Final podium":"Next round →"}</button>`;
     $("#nextBtn").onclick=()=>{sndPop();isFinal?showPodium():advanceRound();};
@@ -1518,7 +1517,7 @@ function showPodium(){
   clearAttemptTimers();
   const cfg=S.cfg||{id:S.plan[S.plan.length-1].id,level:5};
   const{stage,controls}=gameShell(`<span class="chip gold">${icon("trophy")} Final</span>`,"Podium",
-    S.mode==="guest"?"Thanks for playing!":"Rematch reshuffles challenges & levels.");
+    "");
   stage.classList.add("scrollable");
   const ranked=[...S.players].sort((a,b)=>(b.total||0)-(a.total||0));
   const top=ranked.slice(0,3),order=[top[1],top[0],top[2]].filter(Boolean);
@@ -1538,11 +1537,11 @@ function showPodium(){
   </div>`;
   updatePlayersStrip();sndNailed();confetti(stage);
   if(S.mode==="guest"){
-    controls.innerHTML=`<div class="chip sand" style="align-self:center">Waiting for the host to rematch…</div>
+    controls.innerHTML=`<div class="chip sand" style="align-self:center">Waiting for host…</div>
       <button class="btn ghosty" id="leaveBtn">Leave room</button>`;
     $("#leaveBtn").onclick=goHome;
   }else{
-    controls.innerHTML=`<button class="btn primary" id="rematchBtn">${icon("refresh")} Rematch — new mix!</button>
+    controls.innerHTML=`<button class="btn primary" id="rematchBtn">${icon("refresh")} Rematch</button>
       ${S.mode==="host"?'<button class="btn" id="lobbyBtn">Back to lobby</button>':""}
       <button class="btn ghosty" id="leaveBtn">${S.mode==="host"?"End room":"Home"}</button>`;
     $("#rematchBtn").onclick=()=>{sessionMatches++;startMatch();};
@@ -1665,12 +1664,12 @@ async function peerOptions(){
   return{debug:0,config:{iceServers:await iceServers(),iceCandidatePoolSize:4}};
 }
 function hostRoom(name){
-  if(!peerReady()){renderHome("Multiplayer needs the PeerJS library, which didn't load (offline?). Solo still works!");return;}
+  if(!peerReady()){renderHome("Multiplayer didn't load. Solo still works.");return;}
   clearAttemptTimers();teardownPeer();
   const code=genCode();
   S={mode:"host",myId:"host",code,rounds:9,fillGhosts:true,timers:[],intervals:[],rafs:[],
      conns:new Map(),players:[{id:"host",name,host:true,color:COLORS[0],total:0}]};
-  renderConnecting("Creating your room…","Setting up the peer-to-peer connection.");
+  renderConnecting("Creating room…","");
   const mine=S;
   peerOptions().then(opts=>{
   if(S!==mine)return;
@@ -1692,7 +1691,7 @@ function hostRoom(name){
   });
   peer.on("error",err=>{
     if(err&&err.type==="unavailable-id"&&S&&S.peer===peer){hostRoom(name);return;} // code clash: reroll
-    if(S&&S.peer===peer)renderHome("Couldn't create a room ("+(err&&err.type||"network error")+"). Check your connection and try again — Solo still works.");
+    if(S&&S.peer===peer)renderHome("Couldn't create a room. Try again.");
   });
   });
 }
@@ -1717,12 +1716,12 @@ function hostOnMessage(conn,msg){
   }
 }
 function joinRoom(name,code){
-  if(!peerReady()){renderHome("Multiplayer needs the PeerJS library, which didn't load (offline?). Solo still works!");return;}
+  if(!peerReady()){renderHome("Multiplayer didn't load. Solo still works.");return;}
   clearAttemptTimers();teardownPeer();
   code=String(code||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,5);
-  if(code.length<4){renderHome("Enter the 5-character room code from your host.");return;}
+  if(code.length<4){renderHome("Enter the room code.");return;}
   S={mode:"guest",myId:null,code,rounds:9,timers:[],intervals:[],rafs:[],players:[],plan:[],roundIdx:0};
-  renderConnecting("Joining room "+code+"…","Connecting to the host's device (relay included for tricky networks).");
+  renderConnecting("Joining "+code+"…","");
   const mine=S;let peer=null,failTimer=null;
   const fail=()=>{if(S===mine&&!S.myId)renderHome(
     "Couldn't connect to room "+code+". Check the code, make sure the host's tab is open and in the foreground, "+
@@ -1748,7 +1747,7 @@ function joinRoom(name,code){
       });
       conn.on("close",()=>{
         if(S===mine&&S.myId&&!S.leaving&&S.mode==="guest")
-          renderHome("The host left, so the room closed. Create your own room and share the code!");
+          renderHome("Host left. Room closed.");
       });
       conn.on("error",()=>{});
     };
@@ -1771,9 +1770,9 @@ function guestOnMessage(msg){
     S.players=msg.players;S.rounds=msg.rounds;
     if(S.myId)renderLobby();
   }else if(msg.type==="busy"){
-    renderHome("That match is already running. Ask the host to start a new match, then join from the lobby.");
+    renderHome("Match already started.");
   }else if(msg.type==="full"){
-    renderHome("That room is full (12 players max).");
+    renderHome("Room is full.");
   }else if(msg.type==="intro"){
     S.cfg=msg.cfg;S.roundIdx=msg.roundIdx;
     S.plan=Array.from({length:msg.planLength},()=>({id:msg.cfg.id,level:msg.cfg.level}));
@@ -1793,7 +1792,7 @@ function guestOnMessage(msg){
   }else if(msg.type==="podium"){
     S.players=msg.players;showPodium();
   }else if(msg.type==="hostLeft"){
-    if(!S.leaving)renderHome("The host ended the room. Create your own and share the code!");
+    if(!S.leaving)renderHome("Host ended the room.");
   }
 }
 function renderConnecting(title,sub){
@@ -1810,11 +1809,10 @@ function renderLobby(){
   const humans=S.players.filter(p=>!p.ghost);
   screenEl.innerHTML=`<div class="lobby">
     <section class="card panel" style="text-align:center">
-      <div class="chip sand">Room code — share it!</div>
+      <div class="chip sand">Room code</div>
       <div class="room-code">${esc(S.code)}</div>
-      <p>Friends open this page, tap <b>Join</b>, and enter the code — or use your invite link.
-      ${isHost?"Keep this tab open: your device runs the match.":"The host starts when everyone's in."}</p>
-      <div class="row"><button class="btn" id="copyBtn">${icon("link")} Copy invite link</button></div>
+      ${isHost?'<p class="small muted">Keep this tab open.</p>':""}
+      <div class="row"><button class="btn" id="copyBtn">${icon("link")} Copy link</button></div>
       <div id="lobbyPlayers" class="player-list" style="text-align:left">
         ${humans.map(p=>`<div class="prow">
           <span class="avatar ${p.id===S.myId?"you":""}" style="${p.id===S.myId?"":`background:${p.color}`}">
@@ -1824,25 +1822,23 @@ function renderLobby(){
           <span class="pts muted">${p.total||0} pts</span></div>`).join("")}
       </div>
       ${isHost?`
-      <label style="text-align:left">Match length</label>
       <div class="seg" id="roundsSeg">
         ${[[3,"Quick · 3"],[9,"Classic · 9"],[15,"Marathon · 15"]].map(([n,l])=>
           `<button data-rounds="${n}" class="${S.rounds===n?"on":""}">${l}</button>`).join("")}
       </div>
       <label style="display:flex;gap:10px;align-items:center;text-align:left;cursor:pointer">
         <input type="checkbox" id="ghostToggle" ${S.fillGhosts?"checked":""} style="width:26px;height:26px;accent-color:var(--teal-dark)">
-        Fill empty seats with labeled Ghost players (up to 8 total)</label>
+        Add Ghost players</label>
       <button class="btn primary big" id="startBtn" style="margin-top:14px">
-        ${icon("play")} Start ${S.rounds}-round match (${humans.filter(p=>!p.away).length} player${humans.filter(p=>!p.away).length===1?"":"s"})</button>`
-      :`<p class="chip sand">${icon("clock")} Waiting for the host to start…</p>
-        <p class="small muted">${S.rounds}-round match · levels rise across 3 tiers · final round is double points</p>`}
+        ${icon("play")} Start · ${S.rounds} rounds</button>`
+      :`<p class="chip sand">${icon("clock")} Waiting for host…</p>`}
       <button class="btn ghosty" id="leaveBtn" style="margin-top:12px">${isHost?"End room":"Leave room"}</button>
     </section></div>`;
   $("#copyBtn").onclick=async()=>{
     const btn=$("#copyBtn"),link=inviteLink();
-    try{await navigator.clipboard.writeText(link);btn.innerHTML=icon("check")+" Copied! Send it to friends";}
+    try{await navigator.clipboard.writeText(link);btn.innerHTML=icon("check")+" Copied!";}
     catch(e){btn.textContent=link;}
-    setTimeout(()=>{if($("#copyBtn"))$("#copyBtn").innerHTML=icon("link")+" Copy invite link";},2600);
+    setTimeout(()=>{if($("#copyBtn"))$("#copyBtn").innerHTML=icon("link")+" Copy link";},2600);
   };
   $("#leaveBtn").onclick=goHome;
   if(isHost){
@@ -1862,45 +1858,32 @@ function renderHome(errorMsg){
   screenEl.innerHTML=`<div class="home">
     <div class="hero">
       <h1>Nailed It</h1>
-      <p>Everyone attempts the same precision challenge at the same time.
-      Closest wins, and solving fast earns a speed bonus. 32 challenges, 5 levels each.</p>
+      <p>Closest wins. Fast counts too.</p>
     </div>
     ${errorMsg?`<div class="error-note">${esc(errorMsg)}</div>`:""}
     <div class="home-grid">
       <section class="card panel">
         <h2><span class="tile peach">${icon("users")}</span>Play with friends</h2>
-        <p>Create a room and share the code or invite link. Up to 12 players, each on their own device. No accounts.</p>
         <label for="nameInput">Your name</label>
         <input id="nameInput" maxlength="14" value="${esc(myName()==="Player"?"":myName())}" placeholder="e.g. Ravi" autocomplete="nickname">
         <div class="row" style="margin-top:14px"><button class="btn primary" id="createBtn">Create room</button></div>
-        <label for="codeInput">…or join with a code</label>
+        <label for="codeInput">Join with a code</label>
         <div class="row">
           <input id="codeInput" class="code-input" maxlength="5" placeholder="ABCDE" value="${esc(roomParam)}" autocomplete="off">
           <button class="btn tealbtn" id="joinBtn" style="flex:0 0 110px">Join</button>
         </div>
-        ${peerReady()?"":'<p class="small" style="margin-top:10px">${icon("alert")} Multiplayer library didn\'t load — check your connection. Solo works offline.</p>'}
+        ${peerReady()?"":'<p class="small" style="margin-top:10px">${icon("alert")} Multiplayer didn\'t load. Solo still works.</p>'}
       </section>
       <section class="card panel">
         <h2><span class="tile teal">${icon("ghost")}</span>Solo vs Ghosts</h2>
-        <p>The full match against 7 labeled Ghost players. Three tiers, levels mixed and rising, final round double points. Repeat plays cycle in fresh challenges.</p>
-        <label>Match length</label>
         <div class="seg" id="soloSeg">
           ${[[3,"Quick · 3"],[9,"Classic · 9"],[15,"Marathon · 15"]].map(([n,l])=>
             `<button data-rounds="${n}" class="${soloRounds===n?"on":""}">${l}</button>`).join("")}
         </div>
         <div class="row" style="margin-top:16px"><button class="btn primary" id="soloBtn">${icon("play")} Play solo</button></div>
-        <p class="small" style="margin-top:12px">Levels 1–5: Warm-up → Master. Less info, less time, decoys, twists.</p>
       </section>
     </div>
-    <details class="card how"><summary>How scoring works</summary>
-      <ul>
-        <li><b>One formula everywhere:</b> score = 1000 × e<sup>−3 × error ÷ range</sup>. Close is a win — near misses still earn plenty.</li>
-        <li><b>Speed bonus:</b> lock in fast for up to +250 extra points, scaled by your accuracy — a fast miss can't beat a careful hit. Timing challenges (stop the clock, spinner, pendulum…) don't double-count speed; there, timing is the challenge.</li>
-        <li><b>Tiers:</b> NAILED IT (within 2% of range, +100 bonus & gold), So close!, Nice, Not bad, Whoa far. Never red, nobody punished.</li>
-        <li><b>Three tiers:</b> rounds get harder as the match goes, but levels are shuffled inside each tier so it's never a boring staircase. The final round is worth double.</li>
-        <li><b>Fresh every time:</b> no repeats inside a match, and the game remembers what you've played lately (on this device) so repeat sessions cycle through all 32 before repeating much.</li>
-        <li><b>Multiplayer is peer-to-peer:</b> the host's device runs the match. Keep the host tab open. Only names and attempts travel between devices — no server, no accounts.</li>
-      </ul></details>
+    <p class="hero" style="margin-top:18px">32 challenges · final round ×2</p>
   </div>`;
   const nameVal=()=>{const n=cleanName($("#nameInput").value);store.set("name",n);return n;};
   $("#createBtn").onclick=()=>{sndPop();hostRoom(nameVal());};
