@@ -1,0 +1,1800 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Nailed It — everyone attempts the same precision challenge at the same time. Closest wins. 32 challenges, online party play by room code.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='%232EC4B6' stroke='%232B2B2B' stroke-width='8'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%23FFF6EA' stroke='%232B2B2B' stroke-width='7'/%3E%3C/svg%3E">
+<title>Nailed It — precision party game</title>
+<!-- Only external dependency: PeerJS (WebRTC signaling broker). Solo + practice work without it. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+<style>
+:root{
+  --cream:#FFF6EA; --card:#FFFDF8; --charcoal:#2B2B2B; --teal:#2EC4B6; --teal-dark:#1C7F75;
+  --peach:#FFB38A; --sand:#EADBC6; --muted:#6E6358; --gold:#FFD968;
+  --shadow:0 4px 0 rgba(43,43,43,.9);
+  --topbar:52px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{background:var(--cream);color:var(--charcoal);
+  font-family:ui-rounded,"SF Pro Rounded","Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-weight:700;min-height:100dvh;
+  background-image:radial-gradient(rgba(234,219,198,.55) 2.2px,transparent 2.3px);background-size:34px 34px}
+body.playing{height:100dvh;overflow:hidden}
+h1,h2,h3{margin:0;font-weight:900;letter-spacing:-.01em}
+button{font-family:inherit;cursor:pointer;min-height:48px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:4px solid var(--charcoal);outline-offset:2px}
+input,select{font-family:inherit;font-weight:800;font-size:1rem;color:var(--charcoal);
+  border:3px solid var(--charcoal);border-radius:999px;padding:11px 18px;background:var(--card);min-height:48px}
+.muted{color:var(--muted)} .small{font-size:.88rem}
+
+/* ---------- top bar ---------- */
+.topbar{height:var(--topbar);display:flex;align-items:center;gap:10px;padding:4px 14px;
+  max-width:1240px;margin:0 auto;width:100%}
+.logo{font-size:1.35rem;font-weight:900;display:flex;align-items:center;gap:8px;cursor:pointer;background:none;border:none;color:var(--charcoal);padding:4px}
+.logo .dot{width:26px;height:26px;border-radius:50%;background:var(--teal);border:3px solid var(--charcoal);
+  display:inline-flex;align-items:center;justify-content:center;flex:none}
+.logo .dot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--cream);border:2.5px solid var(--charcoal)}
+.topbar .spacer{flex:1}
+.icon-btn{width:44px;height:44px;min-height:44px;border-radius:50%;border:3px solid var(--charcoal);
+  background:var(--card);box-shadow:0 3px 0 rgba(43,43,43,.9);font-size:1.05rem;
+  display:inline-flex;align-items:center;justify-content:center;padding:0}
+.chip{display:inline-flex;align-items:center;gap:6px;border:2.5px solid var(--charcoal);border-radius:999px;
+  padding:3px 12px;font-size:.82rem;font-weight:900;background:var(--card);white-space:nowrap}
+.chip.peach{background:var(--peach)} .chip.sand{background:var(--sand)} .chip.gold{background:var(--gold)}
+.chip.teal{background:var(--teal);color:#07332e}
+
+/* ---------- buttons / cards ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:3px solid var(--charcoal);
+  border-radius:999px;padding:11px 24px;font-weight:900;font-size:1.05rem;background:var(--card);
+  color:var(--charcoal);box-shadow:var(--shadow);touch-action:manipulation;user-select:none;
+  transition:transform .13s cubic-bezier(.34,1.8,.5,1),box-shadow .13s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(43,43,43,.9)}
+.btn.primary{background:var(--peach)} .btn.tealbtn{background:var(--teal);color:#07332e}
+.btn.ghosty{background:transparent;box-shadow:none;border-color:var(--sand);color:var(--muted)}
+.btn.big{font-size:1.25rem;padding:14px 30px;width:100%}
+.btn:disabled{opacity:.45;pointer-events:none}
+.card{background:var(--card);border:3px solid var(--charcoal);border-radius:24px;box-shadow:var(--shadow)}
+
+/* ---------- home / menus (may scroll) ---------- */
+#screen{width:100%}
+.home{max-width:1120px;margin:0 auto;padding:10px 16px 48px}
+.hero{text-align:center;padding:18px 10px 6px}
+.hero h1{font-size:clamp(2.6rem,8vw,4.4rem);line-height:1}
+.hero p{font-size:clamp(1rem,2.6vw,1.25rem);color:var(--muted);font-weight:800;margin:10px auto 0;max-width:640px}
+.home-grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:22px}
+@media(min-width:900px){.home-grid{grid-template-columns:1fr 1fr 1fr}}
+.panel{padding:20px}
+.panel h2{font-size:1.35rem;margin-bottom:6px}
+.panel p{margin:0 0 14px;color:var(--muted);font-weight:800}
+.panel .row{display:flex;gap:10px;flex-wrap:wrap}
+.panel .row>*{flex:1}
+.panel label{display:block;font-weight:900;margin:12px 0 6px}
+.panel input,.panel select{width:100%}
+.code-input{text-transform:uppercase;letter-spacing:.25em;text-align:center;font-size:1.3rem}
+.seg{display:flex;border:3px solid var(--charcoal);border-radius:999px;overflow:hidden;background:var(--card)}
+.seg button{flex:1;border:none;background:transparent;font-weight:900;font-size:.95rem;padding:10px 4px;color:var(--muted)}
+.seg button.on{background:var(--peach);color:var(--charcoal)}
+.practice-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:30px 0 12px}
+.practice-head h2{font-size:1.6rem}
+.practice-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:12px}
+.pcard{text-align:left;padding:14px;border-radius:20px;background:var(--card);border:3px solid var(--charcoal);
+  box-shadow:0 3px 0 rgba(43,43,43,.9);color:var(--charcoal)}
+.pcard:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(43,43,43,.9)}
+.pcard .n{font-size:.72rem;font-weight:900;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.pcard .t{font-size:1.08rem;font-weight:900;line-height:1.15;margin:3px 0}
+.pcard .f{font-size:.82rem;color:var(--muted);font-weight:800}
+.error-note{background:#FFE3D3;border:3px solid var(--charcoal);border-radius:16px;padding:12px 16px;font-weight:800;margin-top:14px}
+details.how{margin-top:26px;padding:18px 22px}
+details.how summary{font-weight:900;font-size:1.15rem;cursor:pointer;min-height:48px;display:flex;align-items:center}
+details.how li{margin:6px 0;font-weight:800;color:var(--muted)}
+details.how b{color:var(--charcoal)}
+
+/* ---------- lobby ---------- */
+.lobby{max-width:760px;margin:0 auto;padding:14px 16px 48px}
+.room-code{font-size:clamp(3rem,12vw,4.6rem);font-weight:900;letter-spacing:.14em;text-align:center;line-height:1.05}
+.player-list{display:flex;flex-direction:column;gap:8px;margin:14px 0}
+.prow{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border:3px solid var(--charcoal);
+  border-radius:999px;background:var(--card);font-weight:900}
+.prow .pts{margin-left:auto;font-variant-numeric:tabular-nums}
+.avatar{width:38px;height:38px;border-radius:50%;border:3px solid var(--charcoal);flex:none;
+  display:inline-flex;align-items:center;justify-content:center;font-weight:900;color:var(--charcoal)}
+.avatar.you{background:var(--charcoal);color:var(--cream);font-size:.68rem}
+.tag{font-size:.64rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase;background:var(--sand);
+  border:2px solid var(--charcoal);border-radius:999px;padding:0 7px;line-height:1.6}
+.tag.host{background:var(--peach)} .tag.away{background:var(--cream);color:var(--muted)}
+
+/* ---------- game screens: fit 100dvh, never scroll ---------- */
+body.playing #screen{height:calc(100dvh - var(--topbar))}
+.game{height:100%;max-width:1240px;margin:0 auto;padding:8px 12px 12px;display:grid;gap:10px;
+  grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto auto;
+  grid-template-areas:"prompt" "stage" "controls" "players"}
+.g-prompt{grid-area:prompt;text-align:center;padding:8px 14px 7px}
+.g-prompt .meta{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:3px}
+.g-prompt .prompt{font-size:clamp(1.45rem,5.2vw,2.2rem);font-weight:900;line-height:1.08}
+.g-prompt .sub{color:var(--muted);font-weight:800;font-size:.95rem;margin-top:2px}
+.timer-track{height:12px;border:3px solid var(--charcoal);border-radius:999px;background:var(--card);overflow:hidden;margin-top:8px}
+.timer-fill{height:100%;background:var(--peach);border-radius:999px;width:100%}
+.stage-wrap{grid-area:stage;min-height:0;min-width:0;display:grid;place-items:center;container-type:size}
+.stage{position:relative;border:3px solid var(--charcoal);border-radius:24px;background:var(--card);
+  box-shadow:var(--shadow);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;
+  aspect-ratio:5/4;
+  /* sized by BOTH width and available height: can never fall below the fold */
+  width:min(100%,calc((100dvh - 300px)*1.25),880px);
+  width:min(100cqw,125cqh,880px)}
+.stage.scrollable{touch-action:auto;overflow-y:auto}
+.stage svg,.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;text-align:center;padding:20px;background:rgba(255,253,248,.92);z-index:5}
+.g-controls{grid-area:controls;display:flex;gap:10px;align-items:stretch;justify-content:center;flex-wrap:wrap;min-height:56px}
+.g-controls .btn{flex:1;max-width:420px;font-size:1.2rem}
+.g-controls .ctl-group{display:flex;gap:10px;align-items:center;flex:1;max-width:640px}
+.g-controls input[type=range]{flex:1;padding:0;border:none;background:transparent;min-height:48px;accent-color:var(--teal-dark)}
+.g-controls .val{font-size:1.5rem;font-weight:900;min-width:86px;text-align:center;font-variant-numeric:tabular-nums}
+.g-players{grid-area:players;display:flex;gap:6px;overflow-x:auto;padding:2px;min-height:38px;align-items:center;scrollbar-width:none}
+.g-players::-webkit-scrollbar{display:none}
+.pchip{display:inline-flex;align-items:center;gap:6px;border:2.5px solid var(--charcoal);border-radius:999px;
+  padding:2px 11px 2px 3px;background:var(--card);font-weight:900;font-size:.85rem;white-space:nowrap}
+.pchip .avatar{width:26px;height:26px;border-width:2.5px;font-size:.8rem}
+.pchip.done{background:var(--sand)} .pchip.away{opacity:.5}
+
+/* desktop: sidebar + big stage, uses the width */
+@media(min-width:900px){
+  .game{grid-template-columns:330px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+    grid-template-areas:"prompt stage" "controls stage" "players stage";padding:12px 18px 18px;gap:14px}
+  .g-prompt{text-align:left;padding:14px 16px}
+  .g-prompt .meta{justify-content:flex-start}
+  .g-prompt .prompt{font-size:1.95rem}
+  .g-controls{flex-direction:column;justify-content:flex-start;align-items:stretch}
+  .g-controls .btn{flex:none;max-width:none;width:100%;padding:13px}
+  .g-controls .ctl-group{flex-direction:row;flex-wrap:wrap;align-items:center;max-width:none}
+  .g-controls input[type=range]{flex:1 1 150px}
+  .g-players{flex-wrap:wrap;overflow-y:auto;align-content:flex-start;max-height:22dvh}
+}
+/* short landscape phones / small windows: sidebar layout, compact chrome */
+@media(max-height:540px) and (min-width:620px){
+  :root{--topbar:44px}
+  .game{grid-template-columns:252px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+    grid-template-areas:"prompt stage" "controls stage" "players stage";padding:6px 10px 10px;gap:8px}
+  .g-prompt{text-align:left;padding:10px 12px}
+  .g-prompt .meta{justify-content:flex-start}
+  .g-prompt .prompt{font-size:1.35rem}
+  .g-prompt .sub{font-size:.82rem}
+  .g-controls{flex-direction:column;justify-content:flex-start;align-items:stretch;min-height:0}
+  .g-controls .btn{flex:none;max-width:none;width:100%}
+  .g-controls .ctl-group{flex-direction:row;flex-wrap:wrap;align-items:center;max-width:none}
+  .g-controls input[type=range]{flex:1 1 120px}
+  .g-players{flex-wrap:nowrap;overflow-x:auto;max-height:40px}
+  .g-prompt .sub{display:none}
+  .g-prompt .meta{display:none}
+  .logo{font-size:1.1rem}
+}
+
+/* reveal / podium (list scrolls inside stage, page does not) */
+.reveal-list{position:absolute;inset:0;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.truth-banner{background:var(--teal);border:3px solid var(--charcoal);border-radius:18px;padding:10px 16px;
+  text-align:center;font-weight:900;font-size:1.15rem;color:#07332e}
+.rrow{display:flex;align-items:center;gap:10px;padding:7px 14px 7px 8px;border:3px solid var(--charcoal);
+  border-radius:999px;background:var(--card);font-weight:900;animation:riseIn .35s cubic-bezier(.34,1.4,.5,1) both}
+.rrow.me{outline:3px solid var(--charcoal);outline-offset:2px}
+.rrow.nailed{background:var(--gold)}
+.rrow .rank{width:34px;height:34px;border-radius:50%;border:3px solid var(--charcoal);background:var(--sand);
+  display:inline-flex;align-items:center;justify-content:center;flex:none}
+.rrow .err{color:var(--muted);font-size:.88rem}
+.rrow .score{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+.rrow .tier{display:block;font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.rrow.nailed .tier{color:var(--charcoal)}
+.errbar{height:8px;border:2px solid var(--charcoal);border-radius:999px;background:var(--cream);overflow:hidden;flex:1;min-width:40px}
+.errbar i{display:block;height:100%;background:var(--peach)}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:12px;padding:18px 10px 4px}
+.pod{text-align:center;width:30%;max-width:170px}
+.pod .block{border:3px solid var(--charcoal);border-radius:16px 16px 0 0;background:var(--sand);
+  display:flex;align-items:center;justify-content:center;font-size:1.8rem;font-weight:900}
+.pod.first .block{background:var(--gold);height:118px}.pod.second .block{height:84px}.pod.third .block{height:60px;background:var(--peach)}
+.pod .who{font-weight:900;margin:6px 0 2px;word-break:break-word}
+.confetti{position:absolute;width:10px;height:14px;border:2px solid var(--charcoal);border-radius:3px;z-index:6;pointer-events:none;
+  animation:fall 1.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(70vh) rotate(560deg);opacity:0}}
+@keyframes riseIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes popIn{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.07)}100%{transform:scale(1);opacity:1}}
+.pop{animation:popIn .35s cubic-bezier(.34,1.6,.5,1) both}
+.big-num{font-size:clamp(3rem,14vw,5.2rem);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.spinner{width:44px;height:44px;border-radius:50%;border:5px solid var(--sand);border-top-color:var(--charcoal);
+  animation:spin .8s linear infinite;margin:14px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){
+  .rrow,.pop{animation:none}.confetti{display:none}.btn{transition:none}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <button class="logo" id="logoBtn" aria-label="Nailed It home"><span class="dot"></span>Nailed&nbsp;It</button>
+  <span class="chip sand" id="modeChip" hidden></span>
+  <span class="spacer"></span>
+  <button class="icon-btn" id="muteBtn" aria-label="Toggle sound">🔊</button>
+  <button class="icon-btn" id="homeBtn" aria-label="Home">⌂</button>
+</header>
+<main id="screen"></main>
+
+<script>
+"use strict";
+/* =====================================================================
+   NAILED IT — precision party game
+   One static file. Multiplayer is peer-to-peer (PeerJS/WebRTC):
+   the host's device runs the match and scores every attempt with the
+   same pure computeError() used here. Solo vs Ghosts + Practice need
+   no network at all.
+
+   Adding challenge #33: add one entry to CHALLENGES below with
+   gen / error / perfect / poor / render. Match code never changes.
+   ===================================================================== */
+
+/* ---------------- utilities ---------------- */
+const $=s=>document.querySelector(s);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=(n,d=1)=>{const v=Number(n);return (Math.abs(v)>=100||Number.isInteger(v))?String(Math.round(v)):v.toFixed(d);};
+function mulberry32(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const rf=(rng,a,b)=>a+rng()*(b-a);
+const ri=(rng,a,b)=>Math.floor(rf(rng,a,b+1));
+const pickR=(rng,arr)=>arr[Math.floor(rng()*arr.length)];
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+const angDiff=(a,b)=>{let d=Math.abs((a-b)%360);return d>180?360-d:d;};
+const lineAngDiff=(a,b)=>{let d=Math.abs((a-b)%180);return d>90?180-d:d;};
+const store={get(k,d){try{const v=localStorage.getItem("nailedit:"+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},
+             set(k,v){try{localStorage.setItem("nailedit:"+k,JSON.stringify(v));}catch(e){}}};
+
+/* ---------------- sound (soft pops, mutable) ---------------- */
+let audioCtx=null, muted=store.get("muted",false);
+function ac(){if(muted)return null;try{if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==="suspended")audioCtx.resume();return audioCtx;}catch(e){return null;}}
+function beep(freq,dur=.12,type="triangle",gain=.1,when=0){const c=ac();if(!c)return;
+  const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+when;
+  o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(gain,t);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(c.destination);o.start(t);o.stop(t+dur+.02);}
+const sndPop=()=>beep(540+Math.random()*160,.09,"triangle",.09);
+const sndLock=()=>{beep(330,.12);beep(495,.14,"triangle",.1,.07);};
+const sndNailed=()=>[523,659,784,1047].forEach((f,i)=>beep(f,.28,"triangle",.12,i*.09));
+const sndTier=r=>beep(392+clamp(1-r,0,1)*392,.2,"triangle",.1);
+function tone(freq,dur=.7){const c=ac();if(!c)return false;beep(freq,dur,"sine",.16);beep(freq*2,dur*.6,"sine",.04);return true;}
+
+/* ---------------- scoring (design doc 3.2) ---------------- */
+const LEVEL_RANGE=[1,.8,.62,.48,.36];           // range shrink L1..L5
+const LEVEL_NAME=["","Warm-up","Steady","Tricky","Expert","Master"];
+function scoreFor(error,range){return Math.round(1000*Math.exp(-3*Math.max(0,error)/range));}
+function tierFor(ratio){
+  if(ratio<=.02)return{name:"NAILED IT",bonus:100};
+  if(ratio<=.08)return{name:"So close!",bonus:0};
+  if(ratio<=.20)return{name:"Nice",bonus:0};
+  if(ratio<=.45)return{name:"Not bad",bonus:0};
+  return{name:"Whoa, far",bonus:0};}
+function computeResult(cfg,attempt){
+  const ch=CH_BY_ID[cfg.id];
+  let error=ch.error(cfg,attempt||{}), eff=error;
+  if(!isFinite(error))error=eff=cfg.range*1.5;
+  if(ch.effError)eff=ch.effError(cfg,attempt||{},error);
+  const ratio=eff/cfg.range, tier=tierFor(ratio);
+  let score=scoreFor(eff,cfg.range)+tier.bonus;
+  if(cfg.double)score*=2;
+  return{error,eff,ratio,tier:tier.name,score,
+         text:ch.result?ch.result(cfg,attempt||{},error):(fmt(error)+" "+cfg.unit+" off")};
+}
+
+/* ---------------- match planning: tiers, mixed levels, diversity ----------------
+   - No challenge repeats within a match.
+   - Weighted sampling without replacement: never-/least-played and
+     not-recently-played challenges are strongly favored, using history
+     persisted on the host/solo device. Repeat sessions cycle the full 32.
+   - Levels trend harder by tier but are shuffled inside the tier, so the
+     ramp is not a predictable staircase. Rematches nudge levels up.     */
+function levelPools(rounds){
+  if(rounds===3)return[[1,2],[2,3],[4,5]];
+  if(rounds===15)return[[1,1,2,2,2],[2,3,3,3,4],[3,4,4,5,5]];
+  return[[1,1,2],[2,2,3],[3,4,5]]; // classic 9
+}
+function challengeWeight(id,history){
+  const count=(history.counts&&history.counts[id])||0;
+  const last=(history.last&&history.last[id]!=null)?history.last[id]:-99;
+  const ago=(history.matchIndex||0)-last;
+  let w=2.6/(1+count*.75);                        // least-played favored
+  if(last===-99)w*=1.8;                            // never played: big boost
+  else if(ago<=1)w*=.12; else if(ago===2)w*=.35; else if(ago===3)w*=.65; // recency penalty
+  return w;
+}
+function planMatch(opts){
+  opts=opts||{};
+  const rounds=opts.rounds||9, rng=opts.rng||Math.random;
+  const history=opts.history||{counts:{},last:{},matchIndex:0};
+  const sessionMatches=opts.sessionMatches||0;
+  const bump=sessionMatches>=4?1:0;               // rematch sessions get spicier
+  const pool=CHALLENGES.map(c=>c.id), chosen=[];
+  while(chosen.length<Math.min(rounds,pool.length)){
+    let total=0;const ws=pool.map(id=>{const w=challengeWeight(id,history);total+=w;return w;});
+    let r=rng()*total,idx=0;
+    while(idx<pool.length-1&&(r-=ws[idx])>0)idx++;
+    chosen.push(pool.splice(idx,1)[0]);
+  }
+  const pools=levelPools(rounds), perTier=Math.ceil(rounds/3), plan=[];
+  for(let tier=0;tier<3;tier++){
+    const slice=chosen.slice(tier*perTier,(tier+1)*perTier);
+    const levels=pools[tier].slice(0,slice.length);
+    for(let i=levels.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[levels[i],levels[j]]=[levels[j],levels[i]];}
+    slice.forEach((id,i)=>plan.push({id,level:clamp(levels[i]+(rng()<.35?bump:0),1,5),tier:tier+1}));
+  }
+  if(plan.length)plan[plan.length-1].level=Math.max(plan[plan.length-1].level,rounds===3?4:4);
+  return plan;
+}
+function recordHistory(plan){
+  const h=store.get("history",{counts:{},last:{},matchIndex:0});
+  h.matchIndex=(h.matchIndex||0)+1;
+  plan.forEach(p=>{h.counts[p.id]=(h.counts[p.id]||0)+1;h.last[p.id]=h.matchIndex;});
+  store.set("history",h);return h;
+}
+
+/* ---------------- attempt UI helpers (shared mechanics) ---------------- */
+const W=800,H=640;
+function stagePoint(e,stage){const r=stage.getBoundingClientRect();
+  return{x:clamp((e.clientX-r.left)/r.width*W,0,W),y:clamp((e.clientY-r.top)/r.height*H,0,H)};}
+function bindDrag(el,stage,onMove,onUp){
+  let down=false;
+  el.addEventListener("pointerdown",e=>{down=true;try{el.setPointerCapture(e.pointerId);}catch(_){}
+    onMove(stagePoint(e,stage),e);e.preventDefault();});
+  el.addEventListener("pointermove",e=>{if(down)onMove(stagePoint(e,stage),e);});
+  const up=e=>{if(down){down=false;if(onUp)onUp(stagePoint(e,stage),e);}};
+  el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
+}
+function setSVG(stage,inner){stage.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet" aria-hidden="true">'+inner+"</svg>";
+  return stage.querySelector("svg");}
+const svgText=(x,y,s,size=30,fill="#2B2B2B",anchor="middle",weight=900)=>
+  `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}" font-family="inherit">${esc(s)}</text>`;
+function makeCanvas(stage){stage.innerHTML='<canvas width="1600" height="1280"></canvas>';
+  const cv=stage.querySelector("canvas"),g=cv.getContext("2d");g.scale(2,2);g.lineCap="round";g.lineJoin="round";
+  return{cv,g};}
+function lockBtn(ctx,label){ctx.controls.innerHTML=`<button class="btn primary" id="lockBtn">${esc(label||"Lock it in")}</button>`;
+  return ctx.controls.querySelector("#lockBtn");}
+function sliderCtl(ctx,o){
+  ctx.controls.innerHTML=`<div class="ctl-group"><input type="range" id="sl" min="${o.min}" max="${o.max}" step="${o.step||1}" value="${o.val}" aria-label="Your answer">
+    <div class="val" id="slVal"></div></div><button class="btn primary" id="lockBtn">${esc(o.lockLabel||"Lock it in")}</button>`;
+  const sl=ctx.controls.querySelector("#sl"),val=ctx.controls.querySelector("#slVal");
+  const show=()=>{val.textContent=o.format?o.format(+sl.value):sl.value;if(o.onChange)o.onChange(+sl.value);};
+  sl.addEventListener("input",show);show();
+  ctx.controls.querySelector("#lockBtn").onclick=()=>ctx.submit({v:+sl.value});
+  return{get:()=>+sl.value,set:v=>{sl.value=v;show();}};
+}
+function holdCtl(ctx,o){
+  ctx.controls.innerHTML=`<button class="btn primary" id="holdBtn">${esc(o.label)}</button>`;
+  const b=ctx.controls.querySelector("#holdBtn");let holding=false;
+  const start=e=>{if(holding)return;holding=true;b.textContent=o.holdingLabel||"Release!";o.onStart();e.preventDefault();};
+  const end=()=>{if(!holding)return;holding=false;o.onRelease();};
+  b.addEventListener("pointerdown",start);b.addEventListener("pointerup",end);
+  b.addEventListener("pointerleave",end);b.addEventListener("pointercancel",end);
+  b.addEventListener("keydown",e=>{if(e.code==="Space"&&!e.repeat)start(e);});
+  b.addEventListener("keyup",e=>{if(e.code==="Space")end();});
+  return b;
+}
+function tapCtl(ctx,label,onTap){
+  ctx.controls.innerHTML=`<button class="btn primary" id="tapBtn">${esc(label)}</button>`;
+  const b=ctx.controls.querySelector("#tapBtn");b.onclick=onTap;return b;
+}
+/* draw-on-canvas mechanic (circle / line / trace / slice) */
+function drawMechanic(ctx,o){
+  const{cv,g}=makeCanvas(ctx.stage);let path=[],drawing=false;
+  const redraw=()=>{g.clearRect(0,0,W,H);if(o.underlay)o.underlay(g);
+    if(path.length>1){g.strokeStyle="#2B2B2B";g.lineWidth=9;g.beginPath();
+      path.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();}
+    if(o.overlay)o.overlay(g,path);};
+  redraw();if(o.tick)ctx.every(()=>{if(o.tick())redraw();},120);
+  bindDrag(cv,ctx.stage,p=>{if(!drawing){drawing=true;path=[[p.x,p.y]];}
+      else{const last=path[path.length-1];if(Math.hypot(p.x-last[0],p.y-last[1])>6)path.push([p.x,p.y]);}redraw();},
+    ()=>{drawing=false;if(o.submitOnRelease&&path.length>3)ctx.submit({path:downsample(path)});});
+  if(!o.submitOnRelease)lockBtn(ctx,o.lockLabel).onclick=()=>ctx.submit({path:downsample(path)});
+  else ctx.controls.innerHTML='<div class="chip sand" style="align-self:center">Swipe across it!</div>';
+  return()=>({path:downsample(path)});
+}
+function downsample(path){if(!path||path.length<=90)return (path||[]).map(p=>[Math.round(p[0]),Math.round(p[1])]);
+  const out=[],step=path.length/90;for(let i=0;i<path.length;i+=step)out.push([Math.round(path[Math.floor(i)][0]),Math.round(path[Math.floor(i)][1])]);return out;}
+/* rotating-arm mechanic (angle / parallel / arrow) */
+function armMechanic(ctx,o){
+  let angle=o.initial;const svg=setSVG(ctx.stage,"");
+  const draw=()=>{svg.innerHTML=o.draw(angle);};
+  draw();if(o.tick)ctx.every(()=>{o.tick();draw();},100);
+  bindDrag(svg,ctx.stage,p=>{angle=o.fromPoint(p);draw();});
+  lockBtn(ctx).onclick=()=>ctx.submit(o.attempt(angle));
+  return()=>o.attempt(angle);
+}
+const polar=(cx,cy,r,deg)=>[cx+r*Math.cos(deg*Math.PI/180),cy-r*Math.sin(deg*Math.PI/180)];
+
+/* =====================================================================
+   THE 32 CHALLENGES (design doc 3.4)
+   gen(rng,level) -> cfg {prompt, sub, truth, unit, range, dur, ...}
+   error(cfg,attempt) -> error in the challenge's own unit (pure)
+   perfect/poor(cfg) -> attempts for automated tests
+   render(ctx) -> getAttempt() for deadline auto-submit
+   Levels: range shrinks (LEVEL_RANGE); renders use cfg.level for
+   guides / decoys / speed / hidden targets (doc 3.3 knobs, extended
+   to L4-L5 "advanced" twists).
+   ===================================================================== */
+function baseCfg(id,level,rng,range1,dur,o){
+  return Object.assign({id,level,range:+(range1*LEVEL_RANGE[level-1]).toFixed(3),
+    dur:Math.max(7,Math.round(dur-(level-1)*.8))},o);
+}
+const CHALLENGES=[
+
+/* 1 ─ Make an angle */
+{id:"angle",name:"Make an angle",family:"Precision",unit:"°",
+ gen(rng,l){const target=pickR(rng,[30,40,45,55,65,75,95,105,115,125,135,150,160])+ri(rng,-4,4);
+   const rot=l>=3?ri(rng,-45,45):0;
+   return baseCfg("angle",l,rng,30,14,{target,rot,prompt:`Make ${target}°`,truth:`${target}°`,
+     sub:l===1?"Drag the knob. Guides are on.":l>=4?"No guides. Tilted canvas!":"Drag the knob. No guides."});},
+ error:(c,a)=>angDiff(a.v??0,c.target),
+ result:(c,a,e)=>`made ${fmt(a.v??0,0)}° · ${fmt(e,0)}° off`,
+ perfect:c=>({v:c.target}),poor:c=>({v:c.target+35}),
+ render(ctx){const c=ctx.cfg,cx=400,cy=440,r=270;
+   return armMechanic(ctx,{initial:clamp(c.target+(Math.random()<.5?-55:55),8,172),
+     fromPoint:p=>{let d=Math.atan2(cy-p.y,p.x-cx)*180/Math.PI-c.rot;return clamp(d,0,180);},
+     attempt:v=>({v:Math.round(v*10)/10}),
+     draw(angle){const[bx,by]=polar(cx,cy,r,c.rot),[ax,ay]=polar(cx,cy,r,c.rot+angle);
+       let guides="";
+       if(c.level===1)for(let d=0;d<=180;d+=15){const[x1,y1]=polar(cx,cy,r-26,c.rot+d),[x2,y2]=polar(cx,cy,r+8,c.rot+d);
+         guides+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#EADBC6" stroke-width="5"/>`+
+           (d%45===0?svgText(...polar(cx,cy,r+42,c.rot+d),d+"°",24,"#6E6358"):"");}
+       return guides+
+       `<path d="M ${polar(cx,cy,95,c.rot).join(" ")} A 95 95 0 ${angle>90?1:0} 0 ${polar(cx,cy,95,c.rot+angle).join(" ")}" fill="none" stroke="#FFB38A" stroke-width="10"/>`+
+       `<line x1="${cx}" y1="${cy}" x2="${bx}" y2="${by}" stroke="#2B2B2B" stroke-width="13" stroke-linecap="round"/>`+
+       `<line x1="${cx}" y1="${cy}" x2="${ax}" y2="${ay}" stroke="#2B2B2B" stroke-width="13" stroke-linecap="round"/>`+
+       `<circle cx="${cx}" cy="${cy}" r="17" fill="#FFFDF8" stroke="#2B2B2B" stroke-width="6"/>`+
+       `<circle cx="${ax}" cy="${ay}" r="34" fill="#FFB38A" stroke="#2B2B2B" stroke-width="6"/>`+
+       svgText(ax,ay+9,"↔",30);}});}},
+
+/* 2 ─ Draw a perfect circle */
+{id:"circle",name:"Draw a perfect circle",family:"Drawing",unit:"%",
+ gen(rng,l){const r=ri(rng,125,195);return baseCfg("circle",l,rng,15,13,{r,cx:400,cy:320,
+   prompt:"Draw a perfect circle",truth:"a round circle",
+   sub:l===1?"Trace the guide ring.":l===2?"Around the center dot.":"No guide. Trust your hand!"});},
+ error(c,a){const p=a.path||[];if(p.length<8)return c.range*1.5;
+   const cx=p.reduce((s,q)=>s+q[0],0)/p.length,cy=p.reduce((s,q)=>s+q[1],0)/p.length;
+   const rs=p.map(q=>Math.hypot(q[0]-cx,q[1]-cy)),mean=rs.reduce((s,v)=>s+v,0)/rs.length;
+   const sd=Math.sqrt(rs.reduce((s,v)=>s+(v-mean)**2,0)/rs.length);
+   const coverage=new Set(p.map(q=>Math.floor(((Math.atan2(q[1]-cy,q[0]-cx)*180/Math.PI)+360)/30))).size/12;
+   return sd/mean*100+Math.abs(mean-c.r)/c.r*40+(1-coverage)*30;},
+ result:(c,a,e)=>`${fmt(e)}% wobbly`,
+ perfect:c=>({path:Array.from({length:48},(_,i)=>{const t=i/48*2*Math.PI;return[c.cx+c.r*Math.cos(t),c.cy+c.r*Math.sin(t)];})}),
+ poor:c=>({path:Array.from({length:48},(_,i)=>{const t=i/48*2*Math.PI,r=c.r*(1+.35*Math.sin(3*t));return[c.cx+r*Math.cos(t),c.cy+r*Math.sin(t)];})}),
+ render(ctx){const c=ctx.cfg;return drawMechanic(ctx,{underlay(g){
+   if(c.level===1){g.strokeStyle="#EADBC6";g.lineWidth=10;g.beginPath();g.arc(c.cx,c.cy,c.r,0,7);g.stroke();}
+   if(c.level<=2){g.fillStyle="#FFB38A";g.strokeStyle="#2B2B2B";g.lineWidth=5;
+     g.beginPath();g.arc(c.cx,c.cy,13,0,7);g.fill();g.stroke();}
+ }});}},
+
+/* 3 ─ Draw a straight line */
+{id:"straight",name:"Draw a straight line",family:"Drawing",unit:"%",
+ gen(rng,l){const diag=l>=4?rf(rng,.35,.6):rf(rng,-.18,.18),y1=320-260*diag,y2=320+260*diag;
+   return baseCfg("straight",l,rng,6,11,{x1:110,y1,x2:690,y2,prompt:"Draw a straight line",
+     truth:"dead straight",sub:l>=4?"Dot to dot. The dots will vanish!":"Connect the dots, dead straight."});},
+ error(c,a){const p=a.path||[];if(p.length<4)return c.range*1.5;
+   const dx=c.x2-c.x1,dy=c.y2-c.y1,len=Math.hypot(dx,dy);
+   const dev=p.reduce((s,q)=>s+Math.abs((q[0]-c.x1)*dy-(q[1]-c.y1)*dx)/len,0)/p.length;
+   const endMiss=(Math.hypot(p[0][0]-c.x1,p[0][1]-c.y1)+Math.hypot(p[p.length-1][0]-c.x2,p[p.length-1][1]-c.y2))/2;
+   return dev/len*100+endMiss/len*30;},
+ result:(c,a,e)=>`${fmt(e)}% off straight`,
+ perfect:c=>({path:Array.from({length:24},(_,i)=>[c.x1+(c.x2-c.x1)*i/23,c.y1+(c.y2-c.y1)*i/23])}),
+ poor:c=>({path:Array.from({length:24},(_,i)=>{const t=i/23;return[c.x1+(c.x2-c.x1)*t,c.y1+(c.y2-c.y1)*t+70*Math.sin(t*Math.PI)];})}),
+ render(ctx){const c=ctx.cfg;let show=true;const t0=Date.now();
+   return drawMechanic(ctx,{tick:()=>{const s=c.level<4||Date.now()-t0<1600;if(s!==show){show=s;return true;}return false;},
+     underlay(g){if(!show)return;[[c.x1,c.y1],[c.x2,c.y2]].forEach(([x,y])=>{
+       g.fillStyle="#FFB38A";g.strokeStyle="#2B2B2B";g.lineWidth=6;g.beginPath();g.arc(x,y,20,0,7);g.fill();g.stroke();});}});}},
+
+/* 4 ─ Find the midpoint */
+{id:"midpoint",name:"Find the midpoint",family:"Precision",unit:"%",
+ gen(rng,l){const len=ri(rng,430,640),x1=400-len/2,y=ri(rng,250,390);
+   return baseCfg("midpoint",l,rng,25,11,{x1,x2:x1+len,y,prompt:"Tap the exact middle",
+     truth:"the exact middle",sub:l>=3?"Beware the decoy ticks!":"Where is the middle of the bar?"});},
+ error:(c,a)=>Math.abs((a.v??0)-(c.x1+c.x2)/2)/(c.x2-c.x1)*100,
+ result:(c,a,e)=>`${fmt(e)}% from middle`,
+ perfect:c=>({v:(c.x1+c.x2)/2}),poor:c=>({v:c.x1+30}),
+ render(ctx){const c=ctx.cfg;let x=c.x1+(c.x2-c.x1)*(Math.random()<.5?.22:.78);
+   const svg=setSVG(ctx.stage,"");
+   const draw=()=>{let decoys="";
+     if(c.level>=2)[.18,.34,.62,.8].forEach((f,i)=>{if(c.level===2&&i%2)return;const dx=c.x1+(c.x2-c.x1)*f;
+       decoys+=`<line x1="${dx}" y1="${c.y-44}" x2="${dx}" y2="${c.y+44}" stroke="#EADBC6" stroke-width="7"/>`;});
+     svg.innerHTML=decoys+
+      `<rect x="${c.x1}" y="${c.y-34}" width="${c.x2-c.x1}" height="68" rx="34" fill="#FFB38A" stroke="#2B2B2B" stroke-width="6"/>`+
+      `<line x1="${x}" y1="${c.y-95}" x2="${x}" y2="${c.y+95}" stroke="#2B2B2B" stroke-width="8" stroke-linecap="round"/>`+
+      `<circle cx="${x}" cy="${c.y-112}" r="27" fill="#2B2B2B"/>`+svgText(x,c.y-102,"▼",26,"#FFF6EA");};
+   draw();bindDrag(svg,ctx.stage,p=>{x=clamp(p.x,c.x1,c.x2);draw();});
+   lockBtn(ctx).onclick=()=>ctx.submit({v:Math.round(x)});
+   return()=>({v:Math.round(x)});}},
+
+/* 5 ─ Stop the clock */
+{id:"clock",name:"Stop the clock",family:"Timing",unit:"s",
+ gen(rng,l){const target=Math.round(rf(rng,3.5,9.5)*10)/10;
+   return baseCfg("clock",l,rng,1.5,target+6,{target,prompt:`Stop at ${fmt(target)}s`,
+     truth:`${fmt(target)}s`,sub:l===1?"Watch the clock, tap STOP.":l>=3?"The clock hides. Count in your head!":"It hides partway…"});},
+ error:(c,a)=>Math.abs((a.v??0)-c.target),
+ result:(c,a,e)=>`stopped ${fmt(a.v??0,2)}s · ${fmt(e,2)}s ${(a.v??0)<c.target?"early":"late"}`,
+ perfect:c=>({v:c.target}),poor:c=>({v:c.target+2.2}),
+ render(ctx){const c=ctx.cfg,t0=performance.now();let stopped=null;
+   const svg=setSVG(ctx.stage,"");
+   const draw=()=>{const el=(performance.now()-t0)/1000;
+     const hideAt=c.level===1?1e9:c.level===2?c.target*.55:c.level===3?3:c.level===4?1.6:.9;
+     const show=stopped!=null||el<hideAt;
+     let decoys="";
+     if(c.level>=3)decoys=svgText(150,150,fmt(el*1.37,2),44,"#EADBC6")+svgText(650,150,fmt(el*.61,2),44,"#EADBC6")+
+       svgText(400,540,"(those two are lying)",24,"#6E6358");
+     svg.innerHTML=decoys+`<circle cx="400" cy="320" r="185" fill="#FFF6EA" stroke="#2B2B2B" stroke-width="8"/>`+
+       svgText(400,355,show?fmt(stopped??el,2):"? . ??",92)+svgText(400,415,"seconds",28,"#6E6358");};
+   draw();ctx.every(draw,40);
+   tapCtl(ctx,"STOP!",()=>{if(stopped==null){stopped=(performance.now()-t0)/1000;draw();ctx.submit({v:+stopped.toFixed(3)});}});
+   return()=>({v:stopped??+((performance.now()-t0)/1000).toFixed(3)});}},
+
+/* 6 ─ Hold for exactly N seconds */
+{id:"hold",name:"Hold exactly N seconds",family:"Timing",unit:"s",
+ gen(rng,l){const target=ri(rng,3,7);return baseCfg("hold",l,rng,1.5,target+9,{target,
+   prompt:`Hold for ${target} seconds`,truth:`${target}.0s held`,
+   sub:l===1?"Press, hold, release. Timer shows.":"Press, hold, release. No timer!"});},
+ error:(c,a)=>Math.abs((a.v??0)-c.target),
+ result:(c,a,e)=>`held ${fmt(a.v??0,2)}s · ${fmt(e,2)}s ${(a.v??0)<c.target?"short":"long"}`,
+ perfect:c=>({v:c.target}),poor:c=>({v:c.target+2.4}),
+ render(ctx){const c=ctx.cfg;let start=null,held=0;const svg=setSVG(ctx.stage,"");
+   const draw=()=>{const el=start?(performance.now()-start)/1000:held;
+     const frac=clamp(el/(c.target*1.5),0,1);
+     svg.innerHTML=`<circle cx="400" cy="320" r="175" fill="#FFF6EA" stroke="#2B2B2B" stroke-width="8"/>`+
+      `<circle cx="400" cy="320" r="150" fill="none" stroke="#FFB38A" stroke-width="26"
+        stroke-dasharray="${frac*942} 942" transform="rotate(-90 400 320)" stroke-linecap="round"/>`+
+      svgText(400,345,c.level===1?fmt(el,1):(start?"…":"ready"),c.level===1?84:52)+
+      svgText(400,405,`goal ${c.target}.0s`,28,"#6E6358");};
+   draw();ctx.every(()=>{if(start)draw();},50);
+   holdCtl(ctx,{label:"PRESS & HOLD",holdingLabel:"RELEASE at the right moment!",
+     onStart:()=>{start=performance.now();draw();},
+     onRelease:()=>{held=(performance.now()-start)/1000;start=null;draw();ctx.submit({v:+held.toFixed(3)});}});
+   return()=>({v:start?+((performance.now()-start)/1000).toFixed(3):+held.toFixed(3)});}},
+
+/* 7 ─ Stop the spinner at 12 o'clock */
+{id:"spinner",name:"Stop the spinner",family:"Timing",unit:"°",
+ gen(rng,l){return baseCfg("spinner",l,rng,60,11,{speed:105+l*38,phase:ri(rng,0,359),
+   prompt:"Stop it at the top",truth:"straight up (12 o'clock)",
+   sub:l>=4?"Fast! And it speeds up…":"Tap STOP when the needle points up."});},
+ error:(c,a)=>angDiff(a.v??0,0),
+ result:(c,a,e)=>`${fmt(e,0)}° past the top`,
+ perfect:()=>({v:0}),poor:()=>({v:95}),
+ render(ctx){const c=ctx.cfg,t0=performance.now();let stopped=null;
+   const angleAt=()=>{const t=(performance.now()-t0)/1000;
+     const extra=c.level>=4?14*t*t:0;return (c.phase+c.speed*t+extra)%360;};
+   const svg=setSVG(ctx.stage,"");
+   const draw=()=>{const a=stopped??angleAt();const[x,y]=polar(400,330,205,90-a);
+     let ticks="";for(let d=0;d<360;d+=30){const[x1,y1]=polar(400,330,225,90-d);
+       ticks+=`<circle cx="${x1}" cy="${y1}" r="${d===0?13:7}" fill="${d===0?"#2EC4B6":"#EADBC6"}" stroke="#2B2B2B" stroke-width="4"/>`;}
+     svg.innerHTML=ticks+`<circle cx="400" cy="330" r="205" fill="#FFF6EA" stroke="#2B2B2B" stroke-width="7"/>`+
+      `<line x1="400" y1="330" x2="${x}" y2="${y}" stroke="#2B2B2B" stroke-width="15" stroke-linecap="round"/>`+
+      `<circle cx="${x}" cy="${y}" r="30" fill="#FFB38A" stroke="#2B2B2B" stroke-width="6"/>`+
+      `<circle cx="400" cy="330" r="20" fill="#2B2B2B"/>`+svgText(400,92,"▼ TOP",30,"#1C7F75");};
+   draw();ctx.frame(function loop(){draw();if(stopped==null)ctx.frame(loop);});
+   tapCtl(ctx,"STOP!",()=>{if(stopped==null){stopped=angleAt();draw();ctx.submit({v:+stopped.toFixed(1)});}});
+   return()=>({v:+(stopped??angleAt()).toFixed(1)});}},
+
+/* 8 ─ Intercept a moving target */
+{id:"intercept",name:"Intercept the ball",family:"Timing",unit:"ms",
+ gen(rng,l){return baseCfg("intercept",l,rng,400,11,{x:ri(rng,300,500),speed:330+l*95,
+   prompt:"Tap when it crosses",truth:"right on the line",
+   sub:l>=4?"It fades near the line…":"Tap the instant the ball crosses the line."});},
+ error:(c,a)=>Math.abs(a.v??9999),
+ result:(c,a,e)=>`${fmt(e,0)}ms ${(a.v??0)<0?"early":"late"}`,
+ perfect:()=>({v:0}),poor:()=>({v:650}),
+ render(ctx){const c=ctx.cfg,t0=performance.now();let done=null;
+   const pos=()=>{const t=(performance.now()-t0)/1000;
+     const sp=c.level>=5?c.speed*(1+.35*Math.sin(t*1.7)):c.speed;
+     const span=560,travel=(t*c.speed)%(span*2);
+     const x=120+(travel<span?travel:span*2-travel);
+     const dir=travel<span?1:-1;return{x,dir,sp};};
+   const svg=setSVG(ctx.stage,"");
+   const draw=()=>{const{x}=pos();const fade=c.level>=4&&Math.abs(x-c.x)<130?.25:1;
+     svg.innerHTML=`<rect x="70" y="400" width="660" height="26" rx="13" fill="#EADBC6" stroke="#2B2B2B" stroke-width="5"/>`+
+      `<line x1="${c.x}" y1="120" x2="${c.x}" y2="470" stroke="#2EC4B6" stroke-width="9" stroke-dasharray="16 12"/>`+
+      svgText(c.x,95,"▼",36,"#1C7F75")+
+      `<g opacity="${fade}"><circle cx="${x}" cy="360" r="42" fill="#FFB38A" stroke="#2B2B2B" stroke-width="7"/>
+       <circle cx="${x-13}" cy="346" r="10" fill="#FFFDF8"/></g>`;};
+   draw();ctx.frame(function loop(){draw();if(done==null)ctx.frame(loop);});
+   const tap=()=>{if(done!=null)return;const{x,dir,sp}=pos();
+     done=Math.round((x-c.x)/sp*1000*dir);ctx.submit({v:done});};
+   tapCtl(ctx,"NOW!",tap);svg.addEventListener("pointerdown",tap);
+   return()=>({v:done??9999});}},
+
+/* 9 ─ Repeat a rhythm */
+{id:"rhythm",name:"Repeat the rhythm",family:"Timing",unit:"ms",
+ gen(rng,l){const n=3+Math.min(3,l-1),beats=[0];let t=0;
+   for(let i=1;i<n;i++){t+=pickR(rng,[380,520,660,840])*(l>=4?.82:1);beats.push(Math.round(t));}
+   return baseCfg("rhythm",l,rng,200,16,{beats,prompt:"Repeat the rhythm",
+     truth:`${n} taps, same gaps`,sub:"Listen first… then tap it back."});},
+ error(c,a){const taps=a.taps||[];if(taps.length!==c.beats.length)return c.range*1.2+Math.abs(taps.length-c.beats.length)*60;
+   return taps.reduce((s,t,i)=>s+Math.abs((t-taps[0])-c.beats[i]),0)/taps.length;},
+ result:(c,a,e)=>`avg ${fmt(e,0)}ms off the beat`,
+ perfect:c=>({taps:c.beats.slice()}),poor:c=>({taps:c.beats.map(b=>b*1.45)}),
+ render(ctx){const c=ctx.cfg;let phase="listen",taps=[],flash=0;
+   const svg=setSVG(ctx.stage,"");
+   const draw=()=>{const on=Date.now()-flash<170;
+     svg.innerHTML=`<circle cx="400" cy="300" r="${on?128:112}" fill="${on?"#FFB38A":"#FFF6EA"}" stroke="#2B2B2B" stroke-width="8"/>`+
+      svgText(400,318,phase==="listen"?"♪":"TAP",phase==="listen"?86:54)+
+      svgText(400,510,phase==="listen"?"listen…":`your turn: ${taps.length} / ${c.beats.length}`,34,"#6E6358");};
+   draw();
+   c.beats.forEach(b=>ctx.later(()=>{flash=Date.now();beep(660,.16,"triangle",.13);draw();},650+b));
+   ctx.later(()=>{phase="tap";draw();},650+c.beats[c.beats.length-1]+750);
+   const tap=()=>{if(phase!=="tap")return;flash=Date.now();beep(520,.12,"triangle",.11);
+     taps.push(Math.round(performance.now()));draw();
+     if(taps.length>=c.beats.length)ctx.later(()=>ctx.submit({taps:taps.map(t=>t-taps[0])}),250);};
+   tapCtl(ctx,"TAP THE BEAT",tap);svg.addEventListener("pointerdown",tap);
+   return()=>({taps:taps.length?taps.map(t=>t-taps[0]):[]});}},
+
+/* 10 ─ Tap exactly N falling balls */
+{id:"tapn",name:"Tap exactly N balls",family:"Wildcard",unit:" balls",
+ gen(rng,l){const n=[8,10,13,17,22][l-1]+ri(rng,0,3),colors=["#FFB38A","#2EC4B6","#FFD968","#C9B8F5"];
+   const targetColor=ri(rng,0,3),balls=[],total=n+6,decoys=l===1?0:4+l*3;
+   for(let i=0;i<total;i++)balls.push({x:ri(rng,60,740),delay:Math.round(i*(l>=4?330:460)+rf(rng,0,240)),
+     speed:rf(rng,150,215)+l*26,c:targetColor,ok:true});
+   for(let i=0;i<decoys;i++){let cc=ri(rng,0,3);if(cc===targetColor)cc=(cc+1)%4;
+     balls.push({x:ri(rng,60,740),delay:ri(rng,0,total*380),speed:rf(rng,150,230)+l*26,c:cc,ok:false});}
+   const parMs=Math.round((n-1)*(l>=4?330:460)+2600);
+   return baseCfg("tapn",l,rng,4,Math.ceil(parMs/1000)+6,{n,colors,targetColor,balls,parMs,
+     prompt:`Tap exactly ${n} balls`,truth:`exactly ${n}`,
+     sub:l===1?"Tap balls to pop them. Then hit Done!":"Only the matching color counts!"});},
+ error:(c,a)=>Math.abs((a.count??0)-c.n),
+ effError(c,a,e){if(e>0)return e;return c.range*(.005+.07*clamp((a.ms??c.parMs)/c.parMs,0,1));},
+ result:(c,a,e)=>e===0?`exactly ${c.n} in ${fmt((a.ms??0)/1000)}s!`:`tapped ${a.count??0} · ${fmt(e,0)} off`,
+ perfect:c=>({count:c.n,ms:Math.round(c.parMs*.55)}),poor:c=>({count:c.n+5,ms:c.parMs}),
+ render(ctx){const c=ctx.cfg,{cv,g}=makeCanvas(ctx.stage),t0=performance.now();
+   let count=0;const popped=new Set();
+   const yOf=(b,now)=>-50+((now-t0-b.delay)/1000)*b.speed;
+   const draw=()=>{const now=performance.now();g.clearRect(0,0,W,H);
+     g.fillStyle="#2B2B2B";g.font="900 54px inherit";g.textAlign="center";
+     g.fillText(count+" / "+c.n,400,72);
+     c.balls.forEach((b,i)=>{if(popped.has(i))return;const y=yOf(b,now);if(y<-60||y>H+60)return;
+       g.fillStyle=c.colors[b.c];g.strokeStyle="#2B2B2B";g.lineWidth=6;
+       g.beginPath();g.arc(b.x,y,40,0,7);g.fill();g.stroke();
+       g.fillStyle="rgba(255,253,248,.85)";g.beginPath();g.arc(b.x-13,y-14,11,0,7);g.fill();});};
+   draw();ctx.frame(function loop(){draw();ctx.frame(loop);});
+   cv.addEventListener("pointerdown",e=>{const p=stagePoint(e,ctx.stage),now=performance.now();
+     for(let i=c.balls.length-1;i>=0;i--){const b=c.balls[i];if(popped.has(i))continue;
+       if(Math.hypot(p.x-b.x,p.y-yOf(b,now))<52){popped.add(i);
+         if(b.ok){count++;sndPop();}else{count=Math.max(0,count-1);beep(200,.15,"triangle",.1);}break;}}draw();});
+   tapCtl(ctx,"Done — that's my count",()=>ctx.submit({count,ms:Math.round(performance.now()-t0)}));
+   return()=>({count,ms:Math.round(performance.now()-t0)});}},
+
+/* 11 ─ Estimate the dot count */
+{id:"dots",name:"Count the dots",family:"Estimation",unit:"%",
+ gen(rng,l){const n=[16,34,70,130,210][l-1]+ri(rng,0,[8,16,30,50,70][l-1]);
+   const pts=Array.from({length:n},()=>[ri(rng,50,750),ri(rng,45,500)]);
+   return baseCfg("dots",l,rng,40,14,{n,pts,flash:[3200,2600,2000,1500,1100][l-1],
+     prompt:"How many dots?",truth:`${n} dots`,sub:"They'll vanish — then guess!"});},
+ error:(c,a)=>Math.abs((a.v??0)-c.n)/c.n*100,
+ result:(c,a,e)=>`guessed ${a.v??0} · ${fmt(e,0)}% off`,
+ perfect:c=>({v:c.n}),poor:c=>({v:Math.round(c.n*1.9)}),
+ render(ctx){const c=ctx.cfg,svg=setSVG(ctx.stage,"");let hidden=false;
+   const draw=()=>{svg.innerHTML=hidden?svgText(400,330,"?",120,"#EADBC6"):
+     c.pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="${c.level>=4?11:14}" fill="#FFB38A" stroke="#2B2B2B" stroke-width="4"/>`).join("");};
+   draw();ctx.later(()=>{hidden=true;draw();},c.flash);
+   const s=sliderCtl(ctx,{min:1,max:Math.ceil(c.n*2.2),val:Math.round(c.n*.6),format:v=>v+" dots"});
+   return()=>({v:s.get()});}},
+
+/* 12 ─ Memory grid */
+{id:"memory",name:"Memory grid",family:"Memory",unit:" cells",
+ gen(rng,l){const size=l===1?3:l<=3?4:5,count=[3,4,5,7,9][l-1],cells=new Set();
+   while(cells.size<count)cells.add(ri(rng,0,size*size-1));
+   return baseCfg("memory",l,rng,6,16,{size,cells:[...cells],flash:[3000,2600,2100,1700,1300][l-1],
+     prompt:"Remember the squares",truth:`${count} squares`,sub:"Watch, then tap the same squares."});},
+ error(c,a){const sel=new Set(a.cells||[]),truth=new Set(c.cells);
+   let wrong=0;sel.forEach(x=>{if(!truth.has(x))wrong++;});truth.forEach(x=>{if(!sel.has(x))wrong++;});
+   return wrong/2;},
+ result:(c,a,e)=>e===0?"perfect memory!":`${fmt(e,0)} squares wrong`,
+ perfect:c=>({cells:c.cells.slice()}),poor:c=>({cells:c.cells.map(x=>(x+3)%(c.size*c.size))}),
+ render(ctx){const c=ctx.cfg,svg=setSVG(ctx.stage,"");let phase="watch";const sel=new Set();
+   const cell=440/c.size,x0=180,y0=85;
+   const draw=()=>{let s="";
+     for(let i=0;i<c.size*c.size;i++){const x=x0+(i%c.size)*cell,y=y0+Math.floor(i/c.size)*cell;
+       const lit=phase==="watch"&&c.cells.includes(i),picked=sel.has(i);
+       s+=`<rect x="${x+6}" y="${y+6}" width="${cell-12}" height="${cell-12}" rx="18"
+         fill="${lit?"#FFB38A":picked?"#2B2B2B":"#FFF6EA"}" stroke="#2B2B2B" stroke-width="5"/>`;}
+     svg.innerHTML=s+svgText(400,600,phase==="watch"?"remember…":`${sel.size} / ${c.cells.length} picked`,30,"#6E6358");};
+   draw();ctx.later(()=>{phase="pick";draw();},c.flash);
+   svg.addEventListener("pointerdown",e=>{if(phase!=="pick")return;const p=stagePoint(e,ctx.stage);
+     const col=Math.floor((p.x-x0)/cell),row=Math.floor((p.y-y0)/cell);
+     if(col<0||row<0||col>=c.size||row>=c.size)return;const i=row*c.size+col;
+     sel.has(i)?sel.delete(i):sel.add(i);sndPop();draw();
+     if(sel.size===c.cells.length)ctx.later(()=>ctx.submit({cells:[...sel]}),350);});
+   lockBtn(ctx).onclick=()=>ctx.submit({cells:[...sel]});
+   return()=>({cells:[...sel]});}},
+
+/* 13 ─ Place a block an exact distance (2D version of the 3D original) */
+{id:"distance",name:"Place the block",family:"Precision",unit:"m",
+ gen(rng,l){const scale=34,dist=ri(rng,5,15);
+   return baseCfg("distance",l,rng,6,13,{dist,scale,x0:110,prompt:`Place it ${dist}m away`,
+     truth:`${dist}m from the flag`,sub:l===1?"Use the ruler.":l>=4?"No ruler. Eyeball it!":"The ruler fades…"});},
+ error:(c,a)=>Math.abs(((a.v??c.x0)-c.x0)/c.scale-c.dist),
+ result:(c,a,e)=>`placed ${fmt(((a.v??c.x0)-c.x0)/c.scale)}m · ${fmt(e)}m off`,
+ perfect:c=>({v:c.x0+c.dist*c.scale}),poor:c=>({v:c.x0+(c.dist+6)*c.scale}),
+ render(ctx){const c=ctx.cfg;let x=c.x0+90,showRuler=c.level<=3;const svg=setSVG(ctx.stage,"");
+   const draw=()=>{let ruler="";
+     if(showRuler){for(let m=0;m<=18;m++){const rx=c.x0+m*c.scale;if(rx>760)break;
+       ruler+=`<line x1="${rx}" y1="470" x2="${rx}" y2="${m%5===0?520:498}" stroke="#6E6358" stroke-width="4"/>`+
+         (c.level===1&&m%2===0?svgText(rx,552,m+"",22,"#6E6358"):"");}}
+     svg.innerHTML=`<rect x="40" y="430" width="720" height="34" rx="17" fill="#EADBC6" stroke="#2B2B2B" stroke-width="5"/>`+ruler+
+      `<line x1="${c.x0}" y1="430" x2="${c.x0}" y2="300" stroke="#2B2B2B" stroke-width="7"/>`+
+      `<path d="M ${c.x0} 300 L ${c.x0+62} 322 L ${c.x0} 344 Z" fill="#FFB38A" stroke="#2B2B2B" stroke-width="5"/>`+
+      `<rect x="${x-42}" y="346" width="84" height="84" rx="16" fill="#FFD968" stroke="#2B2B2B" stroke-width="6"/>`+
+      svgText(x,402,"↔",36);};
+   draw();if(c.level===3)ctx.later(()=>{showRuler=false;draw();},2400);
+   bindDrag(svg,ctx.stage,p=>{x=clamp(p.x,c.x0+10,745);draw();});
+   lockBtn(ctx).onclick=()=>ctx.submit({v:Math.round(x)});
+   return()=>({v:Math.round(x)});}},
+
+/* 14 ─ Estimate a tower's height */
+{id:"tower",name:"How tall is the tower?",family:"Estimation",unit:"%",
+ gen(rng,l){const h=ri(rng,14,72);return baseCfg("tower",l,rng,35,13,{h,
+   prompt:"How tall is the tower?",truth:`${h} metres`,
+   sub:l<=2?"The tree is 10m tall.":"No reference this time!"});},
+ error:(c,a)=>Math.abs((a.v??0)-c.h)/c.h*100,
+ result:(c,a,e)=>`guessed ${a.v??0}m · ${fmt(e,0)}% off`,
+ perfect:c=>({v:c.h}),poor:c=>({v:Math.round(c.h*1.9)}),
+ render(ctx){const c=ctx.cfg,pxPerM=6.2,th=c.h*pxPerM,svg=setSVG(ctx.stage,"");
+   let windows="";for(let y=560-th+26;y<540;y+=44)for(let x=352;x<440;x+=44)
+     windows+=`<rect x="${x}" y="${y}" width="26" height="30" rx="6" fill="#FFD968" stroke="#2B2B2B" stroke-width="4"/>`;
+   svg.innerHTML=`<rect x="40" y="560" width="720" height="30" rx="15" fill="#EADBC6" stroke="#2B2B2B" stroke-width="5"/>`+
+    `<rect x="335" y="${560-th}" width="130" height="${th}" rx="14" fill="#FFB38A" stroke="#2B2B2B" stroke-width="6"/>`+windows+
+    `<path d="M 320 ${560-th} L 400 ${560-th-52} L 480 ${560-th} Z" fill="#2B2B2B"/>`+
+    (c.level<=2?`<rect x="560" y="${560-10*pxPerM+22}" width="16" height="${10*pxPerM-22}" fill="#8A6B4A" stroke="#2B2B2B" stroke-width="4"/>
+      <circle cx="568" cy="${560-10*pxPerM}" r="40" fill="#9AD1A5" stroke="#2B2B2B" stroke-width="5"/>`+
+      svgText(568,610,"tree = 10m",24,"#6E6358"):"")+
+    `<circle cx="180" cy="150" r="42" fill="#FFD968" stroke="#2B2B2B" stroke-width="5"/>`;
+   const s=sliderCtl(ctx,{min:4,max:110,val:30,format:v=>v+" m"});
+   return()=>({v:s.get()});}},
+
+/* 15 ─ Stack blocks to an exact height */
+{id:"stack",name:"Stack to the height",family:"Timing",unit:" blocks",
+ gen(rng,l){const target=ri(rng,6,14);return baseCfg("stack",l,rng,2,13,{target,
+   prompt:`Stack ${target} blocks high`,truth:`${target} blocks`,
+   sub:l===1?"Hold to stack. Line shows the goal.":"Hold to stack. No goal line!"});},
+ error:(c,a)=>Math.abs((a.v??0)-c.target),
+ result:(c,a,e)=>`stacked ${fmt(a.v??0)} · ${fmt(e)} off`,
+ perfect:c=>({v:c.target}),poor:c=>({v:c.target+4.5}),
+ render(ctx){const c=ctx.cfg;let h=0,growing=false,last=performance.now();
+   const svg=setSVG(ctx.stage,""),bh=34,base=575;
+   const draw=()=>{let blocks="";const full=Math.floor(h);
+     for(let i=0;i<full;i++)blocks+=`<rect x="${i%2?352:338}" y="${base-(i+1)*bh}" width="112" height="${bh-5}" rx="10"
+       fill="${i%2?"#FFD968":"#FFB38A"}" stroke="#2B2B2B" stroke-width="5"/>`;
+     const frac=h-full;
+     if(frac>0.05)blocks+=`<rect x="338" y="${base-(full+frac)*bh}" width="112" height="${frac*bh}" rx="8"
+       fill="#C9B8F5" stroke="#2B2B2B" stroke-width="5"/>`;
+     svg.innerHTML=(c.level===1?`<line x1="180" y1="${base-c.target*bh}" x2="620" y2="${base-c.target*bh}"
+        stroke="#2EC4B6" stroke-width="7" stroke-dasharray="16 12"/>`+svgText(640,base-c.target*bh+9,c.target+"",30,"#1C7F75","start"):"")+
+      `<rect x="120" y="${base}" width="560" height="28" rx="14" fill="#EADBC6" stroke="#2B2B2B" stroke-width="5"/>`+blocks+
+      svgText(400,80,fmt(h),54);};
+   draw();
+   ctx.frame(function loop(){const now=performance.now();
+     if(growing){h=Math.min(c.target*1.9,h+(now-last)/1000*(1.7+c.level*.28));draw();}
+     last=now;ctx.frame(loop);});
+   holdCtl(ctx,{label:"HOLD TO STACK",holdingLabel:"RELEASE!",
+     onStart:()=>{growing=true;},onRelease:()=>{growing=false;ctx.submit({v:+h.toFixed(2)});}});
+   return()=>({v:+h.toFixed(2)});}},
+
+/* 16 ─ Cut a cake into equal halves */
+{id:"cake",name:"Cut the cake in half",family:"Precision",unit:"%",
+ gen(rng,l){const ang=ri(rng,0,170);return baseCfg("cake",l,rng,25,12,{ang,r:215,cx:400,cy:320,
+   prompt:"Cut the cake in half",truth:"two equal halves",
+   sub:l>=4?"The sprinkles are distracting…":"Drag the knife line through the middle."});},
+ error(c,a){const off=clamp(Math.abs(a.v??999)/c.r,0,1);
+   const seg=(Math.acos(off)-off*Math.sqrt(1-off*off))/Math.PI; // smaller piece fraction
+   return Math.abs(.5-seg)*200;},
+ result:(c,a,e)=>`halves differ by ${fmt(e,0)}%`,
+ perfect:()=>({v:0}),poor:c=>({v:c.r*.75}),
+ render(ctx){const c=ctx.cfg;let off=95;const svg=setSVG(ctx.stage,"");
+   const dir=[Math.cos(c.ang*Math.PI/180),Math.sin(c.ang*Math.PI/180)],nrm=[-dir[1],dir[0]];
+   const draw=()=>{const cx=c.cx+nrm[0]*off,cy=c.cy+nrm[1]*off;
+     let sprinkles="";
+     if(c.level>=3){const rng=mulberry32(42);for(let i=0;i<46;i++){const t=rng()*7,rr=Math.sqrt(rng())*(c.r-26);
+       sprinkles+=`<circle cx="${c.cx+rr*Math.cos(t)}" cy="${c.cy+rr*Math.sin(t)}" r="7" fill="${["#FFB38A","#2EC4B6","#FFD968"][i%3]}"/>`;}}
+     svg.innerHTML=`<circle cx="${c.cx}" cy="${c.cy}" r="${c.r+16}" fill="#EADBC6" stroke="#2B2B2B" stroke-width="6"/>`+
+      `<circle cx="${c.cx}" cy="${c.cy}" r="${c.r}" fill="#FFF3E0" stroke="#2B2B2B" stroke-width="6"/>`+sprinkles+
+      `<line x1="${cx-dir[0]*290}" y1="${cy-dir[1]*290}" x2="${cx+dir[0]*290}" y2="${cy+dir[1]*290}"
+        stroke="#2B2B2B" stroke-width="9" stroke-dasharray="20 13" stroke-linecap="round"/>`+
+      `<circle cx="${cx}" cy="${cy}" r="30" fill="#FFB38A" stroke="#2B2B2B" stroke-width="6"/>`+svgText(cx,cy+10,"↔",28);};
+   draw();bindDrag(svg,ctx.stage,p=>{off=clamp((p.x-c.cx)*nrm[0]+(p.y-c.cy)*nrm[1],-c.r,c.r);draw();});
+   lockBtn(ctx,"Cut it!").onclick=()=>ctx.submit({v:Math.round(off)});
+   return()=>({v:Math.round(off)});}},
+
+/* 17 ─ Fill a glass to exactly X% */
+{id:"fill",name:"Fill the glass",family:"Timing",unit:" pts",
+ gen(rng,l){const target=pickR(rng,[25,35,40,50,60,65,75,80]);
+   return baseCfg("fill",l,rng,25,12,{target,rate:11+l*3.2,prompt:`Fill it to ${target}%`,
+     truth:`${target}% full`,sub:l===1?"Hold to pour. % shows.":"Hold to pour. No % shown!"});},
+ error:(c,a)=>Math.abs((a.v??0)-c.target),
+ result:(c,a,e)=>`filled ${fmt(a.v??0,0)}% · ${fmt(e,0)} pts off`,
+ perfect:c=>({v:c.target}),poor:c=>({v:clamp(c.target+48,0,100)}),
+ render(ctx){const c=ctx.cfg;let pct=0,pouring=false,last=performance.now(),t=0;
+   const svg=setSVG(ctx.stage,""),gx=310,gw=180,gy=120,gh=420;
+   const draw=()=>{const fh=gh*pct/100;
+     svg.innerHTML=(pouring?`<rect x="392" y="20" width="16" height="${gy+gh-fh-16}" fill="#2EC4B6"/>`:"")+
+      `<path d="M ${gx} ${gy} L ${gx+22} ${gy+gh} Q ${gx+26} ${gy+gh+22} ${gx+58} ${gy+gh+22}
+        L ${gx+gw-58} ${gy+gh+22} Q ${gx+gw-26} ${gy+gh+22} ${gx+gw-22} ${gy+gh} L ${gx+gw} ${gy}"
+        fill="rgba(255,253,248,.65)" stroke="#2B2B2B" stroke-width="7"/>`+
+      (pct>0?`<path d="M ${gx+16} ${gy+gh-fh} L ${gx+gw-16} ${gy+gh-fh} L ${gx+gw-24} ${gy+gh} L ${gx+24} ${gy+gh} Z" fill="#2EC4B6" opacity=".75"/>`:"")+
+      (c.level===1?svgText(400,gy+gh+72,fmt(pct,0)+"%",44):svgText(400,gy+gh+72,`goal ${c.target}%`,32,"#6E6358"));};
+   draw();
+   ctx.frame(function loop(){const now=performance.now();
+     if(pouring){t+=(now-last)/1000;const rate=c.level>=4?c.rate*(1+.45*Math.sin(t*2.4)):c.rate;
+       pct=Math.min(100,pct+(now-last)/1000*rate);draw();}
+     last=now;ctx.frame(loop);});
+   holdCtl(ctx,{label:"HOLD TO POUR",holdingLabel:"RELEASE!",
+     onStart:()=>{pouring=true;},onRelease:()=>{pouring=false;draw();ctx.submit({v:+pct.toFixed(1)});}});
+   return()=>({v:+pct.toFixed(1)});}},
+
+/* 18 ─ Match a color / hue */
+{id:"color",name:"Match the color",family:"Precision",unit:"° hue",
+ gen(rng,l){const hue=ri(rng,0,359);return baseCfg("color",l,rng,40,14,{hue,
+   prompt:"Match the color",truth:"the target color",
+   sub:l<=3?"Slide until your color matches.":"Memorize it — it will hide!"});},
+ error:(c,a)=>angDiff(a.v??0,c.hue),
+ result:(c,a,e)=>`${fmt(e,0)}° of hue off`,
+ perfect:c=>({v:c.hue}),poor:c=>({v:(c.hue+95)%360}),
+ render(ctx){const c=ctx.cfg,svg=setSVG(ctx.stage,"");let mine=(c.hue+130)%360,showTarget=true;
+   const draw=()=>{svg.innerHTML=
+     `<rect x="120" y="150" width="250" height="300" rx="28" fill="${showTarget?`hsl(${c.hue},75%,62%)`:"#EADBC6"}" stroke="#2B2B2B" stroke-width="7"/>`+
+     svgText(245,505,showTarget?"TARGET":"hidden!",30,showTarget?"#2B2B2B":"#6E6358")+
+     `<rect x="430" y="150" width="250" height="300" rx="28" fill="hsl(${mine},75%,62%)" stroke="#2B2B2B" stroke-width="7"/>`+
+     svgText(555,505,"YOURS",30);};
+   draw();if(c.level>=4)ctx.later(()=>{showTarget=false;draw();},c.level===4?3200:2100);
+   const s=sliderCtl(ctx,{min:0,max:359,val:mine,format:v=>"hue "+v+"°",
+     onChange:v=>{mine=v;draw();}});
+   return()=>({v:s.get()});}},
+
+/* 19 ─ Match a pitch */
+{id:"pitch",name:"Match the pitch",family:"Precision",unit:"%",
+ gen(rng,l){const freq=Math.round(220*Math.pow(2,rf(rng,0,2)));
+   return baseCfg("pitch",l,rng,25,18,{freq,plays:[99,4,3,2,1][l-1],
+     prompt:"Match the pitch",truth:"the target note",
+     sub:"Play the target, slide, play yours. Sound on!"});},
+ error:(c,a)=>Math.abs((a.v??0)-c.freq)/c.freq*100,
+ result:(c,a,e)=>`${fmt(e,0)}% off the note`,
+ perfect:c=>({v:c.freq}),poor:c=>({v:Math.round(c.freq*1.6)}),
+ render(ctx){const c=ctx.cfg;let mine=Math.round(c.freq*.72),playsLeft=c.plays;
+   const svg=setSVG(ctx.stage,"");
+   const wave=(f,y,color)=>{let d="M 90 "+y;for(let x=90;x<=710;x+=10)
+       d+=` L ${x} ${y+Math.sin(x/620*Math.PI*2*(f/110))*34}`;return `<path d="${d}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"/>`;};
+   const draw=()=>{svg.innerHTML=wave(c.freq,190,"#EADBC6")+wave(mine,400,"#2B2B2B")+
+     svgText(400,110,"target note ♪",30,"#6E6358")+svgText(400,540,"your note ♪",30);};
+   draw();
+   ctx.controls.innerHTML=`<div class="ctl-group" style="flex-wrap:wrap">
+     <button class="btn" id="playT">▶ Target${c.plays<90?" ("+playsLeft+")":""}</button>
+     <button class="btn" id="playM">▶ Mine</button>
+     <input type="range" id="sl" min="0" max="1000" value="${Math.round(Math.log2(mine/180)/Math.log2(1100/180)*1000)}" aria-label="Pitch">
+     </div><button class="btn primary" id="lockBtn">Lock it in</button>`;
+   const sl=ctx.controls.querySelector("#sl"),pt=ctx.controls.querySelector("#playT");
+   sl.addEventListener("input",()=>{mine=Math.round(180*Math.pow(1100/180,sl.value/1000));draw();});
+   pt.onclick=()=>{if(playsLeft<=0)return;playsLeft--;
+     if(!tone(c.freq,.85))pt.textContent="🔇 sound is off";
+     else if(c.plays<90)pt.textContent="▶ Target ("+playsLeft+")";};
+   ctx.controls.querySelector("#playM").onclick=()=>tone(mine,.85);
+   ctx.controls.querySelector("#lockBtn").onclick=()=>ctx.submit({v:mine});
+   return()=>({v:mine});}},
+
+/* 20 ─ Jump onto a line (2D runner version) */
+{id:"jump",name:"Jump onto the line",family:"Timing",unit:" studs",
+ gen(rng,l){return baseCfg("jump",l,rng,4,11,{x:ri(rng,470,640),speed:215+l*42,
+   prompt:"Land on the line",truth:"right on the line",
+   sub:l>=3?"The line fades… time your jump!":"Tap JUMP so you land on the line."});},
+ error:(c,a)=>Math.abs((a.v??0)-c.x)/42,
+ result:(c,a,e)=>`landed ${fmt(e)} studs ${(a.v??0)<c.x?"short":"past"}`,
+ perfect:c=>({v:c.x}),poor:c=>({v:c.x+230}),
+ render(ctx){const c=ctx.cfg,t0=performance.now();let jumpAt=null,landed=null,showLine=true;
+   const runnerX=()=>70+((performance.now()-t0)/1000)*c.speed;
+   const svg=setSVG(ctx.stage,"");
+   const draw=()=>{const now=performance.now();let x=runnerX(),y=470;
+     if(jumpAt!=null){const t=(now-jumpAt)/1000;x=70+((jumpAt-t0)/1000)*c.speed+t*c.speed;
+       y=470-Math.sin(clamp(t/.72,0,1)*Math.PI)*165;
+       if(t>=.72&&landed==null){landed=x;ctx.later(()=>ctx.submit({v:Math.round(landed)}),350);}}
+     svg.innerHTML=`<rect x="40" y="505" width="720" height="30" rx="15" fill="#EADBC6" stroke="#2B2B2B" stroke-width="5"/>`+
+      (showLine?`<line x1="${c.x}" y1="400" x2="${c.x}" y2="535" stroke="#2EC4B6" stroke-width="10"/>`+
+        svgText(c.x,378,"▼",34,"#1C7F75"):"")+
+      `<circle cx="${x}" cy="${y-58}" r="27" fill="#FFD968" stroke="#2B2B2B" stroke-width="6"/>`+
+      `<line x1="${x}" y1="${y-31}" x2="${x}" y2="${y+8}" stroke="#2B2B2B" stroke-width="11" stroke-linecap="round"/>`+
+      `<line x1="${x}" y1="${y+8}" x2="${x-24}" y2="${y+36}" stroke="#2B2B2B" stroke-width="10" stroke-linecap="round"/>`+
+      `<line x1="${x}" y1="${y+8}" x2="${x+26}" y2="${y+34}" stroke="#2B2B2B" stroke-width="10" stroke-linecap="round"/>`;};
+   draw();ctx.frame(function loop(){draw();
+     if(jumpAt==null&&runnerX()>780){ctx.submit({v:780});return;}
+     ctx.frame(loop);});
+   if(c.level>=3)ctx.later(()=>{showLine=false;},2100);
+   const jump=()=>{if(jumpAt==null)jumpAt=performance.now();};
+   tapCtl(ctx,"JUMP!",jump);svg.addEventListener("pointerdown",jump);
+   return()=>({v:Math.round(landed??runnerX())});}},
+
+/* 21 ─ Stop a platform level with a ledge */
+{id:"platform",name:"Level the platform",family:"Timing",unit:" studs",
+ gen(rng,l){return baseCfg("platform",l,rng,3,11,{y:ri(rng,190,450),speed:.75+l*.24,phase:rf(rng,0,6.28),
+   prompt:"Stop level with the ledge",truth:"perfectly level",
+   sub:"Tap STOP when the platform lines up."});},
+ error:(c,a)=>Math.abs((a.v??0)-c.y)/34,
+ result:(c,a,e)=>`${fmt(e)} studs ${(a.v??0)<c.y?"high":"low"}`,
+ perfect:c=>({v:c.y}),poor:c=>({v:c.y+150}),
+ render(ctx){const c=ctx.cfg,t0=performance.now();let stopped=null;
+   const yAt=()=>320+Math.sin(c.phase+(performance.now()-t0)/1000*c.speed*2.1)*185;
+   const svg=setSVG(ctx.stage,"");
+   const draw=()=>{const y=stopped??yAt();
+     svg.innerHTML=`<rect x="520" y="${c.y}" width="220" height="34" rx="14" fill="#9AD1A5" stroke="#2B2B2B" stroke-width="6"/>`+
+      svgText(630,c.y-18,"ledge",26,"#6E6358")+
+      `<line x1="180" y1="70" x2="180" y2="${y}" stroke="#6E6358" stroke-width="6" stroke-dasharray="10 10"/>`+
+      `<rect x="70" y="${y}" width="220" height="34" rx="14" fill="#FFB38A" stroke="#2B2B2B" stroke-width="6"/>`+
+      `<circle cx="180" cy="${y-34}" r="26" fill="#FFD968" stroke="#2B2B2B" stroke-width="6"/>`+
+      `<line x1="290" y1="${y+17}" x2="520" y2="${y+17}" stroke="#2B2B2B" stroke-width="4" stroke-dasharray="4 12"/>`;};
+   draw();ctx.frame(function loop(){draw();if(stopped==null)ctx.frame(loop);});
+   tapCtl(ctx,"STOP!",()=>{if(stopped==null){stopped=yAt();draw();ctx.submit({v:Math.round(stopped)});}});
+   return()=>({v:Math.round(stopped??yAt())});}},
+
+/* 22 ─ Throw a ball onto a target */
+{id:"throw",name:"Throw onto the target",family:"Wildcard",unit:" studs",
+ gen(rng,l){const dist=ri(rng,9,17);return baseCfg("throw",l,rng,8,15,{dist,k:.0042,
+   prompt:`Throw it ${dist} studs`,truth:`${dist} studs away`,
+   sub:"Drag to aim, hold THROW for power, release!"});},
+ error(c,a){const land=c.k*(a.power??0)**2*Math.sin(2*(a.angle??45)*Math.PI/180);
+   return Math.abs(land-c.dist);},
+ result(c,a,e){const land=c.k*(a.power??0)**2*Math.sin(2*(a.angle??45)*Math.PI/180);
+   return `landed ${fmt(land)} studs · ${fmt(e)} ${land<c.dist?"short":"long"}`;},
+ perfect:c=>({angle:45,power:Math.sqrt(c.dist/c.k)}),
+ poor:c=>({angle:45,power:Math.sqrt((c.dist+9)/c.k)}),
+ render(ctx){const c=ctx.cfg;let angle=45,power=0,charging=false,flight=null;
+   const svg=setSVG(ctx.stage,""),ox=110,oy=520,pxPerStud=34;
+   const landX=()=>ox+c.k*power*power*Math.sin(2*angle*Math.PI/180)*pxPerStud;
+   const draw=()=>{const[hx,hy]=polar(ox,oy,120,angle);let ball="";
+     if(flight!=null){const t=clamp((performance.now()-flight)/850,0,1);
+       const bx=ox+(landX()-ox)*t,by=oy-Math.sin(t*Math.PI)*(90+power*1.7);
+       ball=`<circle cx="${bx}" cy="${by}" r="24" fill="#FFB38A" stroke="#2B2B2B" stroke-width="6"/>`;}
+     else ball=`<circle cx="${ox+34}" cy="${oy-26}" r="24" fill="#FFB38A" stroke="#2B2B2B" stroke-width="6"/>`;
+     let marks="";if(c.level<=2)for(let s=0;s<=20;s+=2){const mx=ox+s*pxPerStud;if(mx>770)break;
+       marks+=`<line x1="${mx}" y1="548" x2="${mx}" y2="572" stroke="#6E6358" stroke-width="4"/>`+svgText(mx,600,s+"",20,"#6E6358");}
+     svg.innerHTML=`<rect x="40" y="520" width="720" height="28" rx="14" fill="#EADBC6" stroke="#2B2B2B" stroke-width="5"/>`+marks+
+      `<circle cx="${ox+c.dist*pxPerStud}" cy="520" r="30" fill="none" stroke="#2EC4B6" stroke-width="9"/>`+
+      `<circle cx="${ox+c.dist*pxPerStud}" cy="520" r="9" fill="#2EC4B6"/>`+
+      `<line x1="${ox}" y1="${oy}" x2="${hx}" y2="${hy}" stroke="#2B2B2B" stroke-width="7" stroke-dasharray="12 10" stroke-linecap="round"/>`+
+      `<circle cx="${hx}" cy="${hy}" r="26" fill="#FFD968" stroke="#2B2B2B" stroke-width="6"/>`+ball+
+      svgText(400,80,`angle ${fmt(angle,0)}° · power ${fmt(power,0)}`,34);};
+   draw();
+   bindDrag(svg,ctx.stage,p=>{if(flight==null&&!charging){
+     angle=clamp(Math.atan2(oy-p.y,p.x-ox)*180/Math.PI,18,72);draw();}});
+   ctx.frame(function loop(){if(charging){power=Math.min(100,power+1.35);draw();}ctx.frame(loop);});
+   holdCtl(ctx,{label:"HOLD TO THROW",holdingLabel:"RELEASE!",
+     onStart:()=>{charging=true;power=0;},
+     onRelease:()=>{charging=false;flight=performance.now();
+       ctx.later(()=>ctx.submit({angle:Math.round(angle),power:Math.round(power)}),950);}});
+   return()=>({angle:Math.round(angle),power:Math.round(power)});}},
+
+/* 23 ─ Double a rectangle's area */
+{id:"area",name:"Double the area",family:"Precision",unit:"%",
+ gen(rng,l){const w=ri(rng,120,180),h=ri(rng,90,140);
+   return baseCfg("area",l,rng,40,14,{w,h,prompt:"Double the area",
+     truth:"exactly twice the area",sub:l>=4?"The original will vanish!":"Drag the corner until yours is 2× the small one."});},
+ error:(c,a)=>Math.abs(((a.w??0)*(a.h??0))/(c.w*c.h)-2)/2*100,
+ result:(c,a,e)=>`made ${fmt((a.w??0)*(a.h??0)/(c.w*c.h),2)}× · ${fmt(e,0)}% off`,
+ perfect:c=>({w:c.w*2,h:c.h}),poor:c=>({w:c.w*1.1,h:c.h*1.1}),
+ render(ctx){const c=ctx.cfg;let w=c.w*1.25,h=c.h*1.25,showOrig=true;
+   const svg=setSVG(ctx.stage,""),x0=300,y0=430;
+   const draw=()=>{svg.innerHTML=
+     (showOrig?`<rect x="80" y="${y0-c.h}" width="${c.w}" height="${c.h}" rx="12" fill="#EADBC6" stroke="#2B2B2B" stroke-width="6"/>`+
+       svgText(80+c.w/2,y0+42,"original",26,"#6E6358"):"")+
+     `<rect x="${x0}" y="${y0-h}" width="${w}" height="${h}" rx="12" fill="#FFB38A" stroke="#2B2B2B" stroke-width="6"/>`+
+     `<circle cx="${x0+w}" cy="${y0-h}" r="30" fill="#FFD968" stroke="#2B2B2B" stroke-width="6"/>`+
+     svgText(x0+w,y0-h+10,"↔",28)+svgText(x0+w/2,y0+42,"yours — make it 2×",26,"#6E6358");};
+   draw();if(c.level>=4)ctx.later(()=>{showOrig=false;draw();},2600);
+   bindDrag(svg,ctx.stage,p=>{w=clamp(p.x-x0,50,460);h=clamp(y0-p.y,50,380);draw();});
+   lockBtn(ctx).onclick=()=>ctx.submit({w:Math.round(w),h:Math.round(h)});
+   return()=>({w:Math.round(w),h:Math.round(h)});}},
+
+/* 24 ─ Parallel or perpendicular line */
+{id:"parallel",name:"Parallel or perpendicular?",family:"Precision",unit:"°",
+ gen(rng,l){const mode=rng()<.5?"parallel":"perpendicular",ref=ri(rng,15,165);
+   return baseCfg("parallel",l,rng,30,13,{mode,ref,target:mode==="parallel"?ref:ref+90,
+     prompt:mode==="parallel"?"Make it parallel":"Make it perpendicular",
+     truth:mode,sub:l>=4?"The first line will hide!":"Rotate your line to match the ask."});},
+ error:(c,a)=>lineAngDiff(a.v??0,c.target),
+ result:(c,a,e)=>`${fmt(e,0)}° off ${c.mode}`,
+ perfect:c=>({v:c.target}),poor:c=>({v:c.target+42}),
+ render(ctx){const c=ctx.cfg;let showRef=true;
+   const line=(cx,cy,deg,len,color,w)=>{const[x1,y1]=polar(cx,cy,len,deg),[x2,y2]=polar(cx,cy,len,deg+180);
+     return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`;};
+   const ctx2=Object.assign({},ctx);
+   const get=armMechanic(ctx2,{initial:c.ref+55,tick:()=>{},
+     fromPoint:p=>Math.atan2(430-p.y,p.x-400)*180/Math.PI,
+     attempt:v=>({v:Math.round(v*10)/10}),
+     draw(angle){const[hx,hy]=polar(400,430,215,angle);
+       return (showRef?line(400,185,c.ref,230,"#6E6358",11)+svgText(400,70,"this line",26,"#6E6358"):"")+
+        line(400,430,angle,215,"#2B2B2B",13)+
+        `<circle cx="${hx}" cy="${hy}" r="31" fill="#FFB38A" stroke="#2B2B2B" stroke-width="6"/>`+svgText(hx,hy+10,"↔",28)+
+        svgText(400,610,"your line",26,"#6E6358");}});
+   if(c.level>=4)ctx.later(()=>{showRef=false;},2800);
+   return get;}},
+
+/* 25 ─ Equilateral triangle / square */
+{id:"shape",name:"Perfect shape",family:"Precision",unit:"%",
+ gen(rng,l){const mode=rng()<.5?"square":"equilateral";
+   return baseCfg("shape",l,rng,25,13,{mode,prompt:mode==="square"?"Make it a square":"Make it equilateral",
+     truth:mode==="square"?"all sides equal":"all sides equal",
+     sub:"Drag the corner until every side matches."});},
+ error(c,a){if(c.mode==="square"){const w=a.w??1,h=a.h??1;return Math.abs(w-h)/Math.max(w,h)*100;}
+   const base=360,left=Math.hypot((a.x??400)-220,(a.y??200)-500),right=Math.hypot(580-(a.x??400),(a.y??200)-500);
+   const mean=(base+left+right)/3;
+   return (Math.abs(base-mean)+Math.abs(left-mean)+Math.abs(right-mean))/3/mean*100;},
+ result:(c,a,e)=>`sides ${fmt(e)}% uneven`,
+ perfect:c=>c.mode==="square"?{w:280,h:280}:{x:400,y:500-360*Math.sqrt(3)/2},
+ poor:c=>c.mode==="square"?{w:400,h:170}:{x:520,y:330},
+ render(ctx){const c=ctx.cfg,svg=setSVG(ctx.stage,"");
+   if(c.mode==="square"){let w=360,h=190;const x0=220,y0=500;
+     const draw=()=>{svg.innerHTML=`<rect x="${x0}" y="${y0-h}" width="${w}" height="${h}" rx="12"
+        fill="#FFB38A" stroke="#2B2B2B" stroke-width="7"/>`+
+       `<circle cx="${x0+w}" cy="${y0-h}" r="31" fill="#FFD968" stroke="#2B2B2B" stroke-width="6"/>`+svgText(x0+w,y0-h+10,"↔",28);};
+     draw();bindDrag(svg,ctx.stage,p=>{w=clamp(p.x-x0,80,520);h=clamp(y0-p.y,80,440);draw();});
+     lockBtn(ctx).onclick=()=>ctx.submit({w:Math.round(w),h:Math.round(h)});
+     return()=>({w:Math.round(w),h:Math.round(h)});}
+   let x=505,y=265;
+   const draw=()=>{svg.innerHTML=`<path d="M 220 500 L 580 500 L ${x} ${y} Z" fill="#FFB38A" stroke="#2B2B2B" stroke-width="7" stroke-linejoin="round"/>`+
+     `<circle cx="${x}" cy="${y}" r="31" fill="#FFD968" stroke="#2B2B2B" stroke-width="6"/>`+svgText(x,y+10,"↔",28);};
+   draw();bindDrag(svg,ctx.stage,p=>{x=clamp(p.x,180,620);y=clamp(p.y,70,470);draw();});
+   lockBtn(ctx).onclick=()=>ctx.submit({x:Math.round(x),y:Math.round(y)});
+   return()=>({x:Math.round(x),y:Math.round(y)});}},
+
+/* 26 ─ Stop a growing ring at the outline */
+{id:"ring",name:"Stop the ring",family:"Timing",unit:"%",
+ gen(rng,l){const r=ri(rng,110,215);return baseCfg("ring",l,rng,25,11,{r,speed:120+l*42,
+   prompt:"Stop on the outline",truth:"exactly on the outline",
+   sub:l>=4?"The outline fades…":"Tap STOP when the ring meets the outline."});},
+ error:(c,a)=>Math.abs((a.v??0)-c.r)/c.r*100,
+ result:(c,a,e)=>`${fmt(e,0)}% ${(a.v??0)<c.r?"small":"big"}`,
+ perfect:c=>({v:c.r}),poor:c=>({v:c.r*1.55}),
+ render(ctx){const c=ctx.cfg,t0=performance.now();let stopped=null,showOutline=true;
+   const rAt=()=>{const t=(performance.now()-t0)/1000,span=265;
+     const travel=(t*c.speed)%(span*2);return 28+(travel<span?travel:span*2-travel);};
+   const svg=setSVG(ctx.stage,"");
+   const draw=()=>{const r=stopped??rAt();
+     svg.innerHTML=(showOutline?`<circle cx="400" cy="320" r="${c.r}" fill="none" stroke="#2EC4B6" stroke-width="9" stroke-dasharray="18 13"/>`:"")+
+      `<circle cx="400" cy="320" r="${r}" fill="rgba(255,179,138,.35)" stroke="#2B2B2B" stroke-width="11"/>`+
+      `<circle cx="400" cy="320" r="15" fill="#2B2B2B"/>`;};
+   draw();ctx.frame(function loop(){draw();if(stopped==null)ctx.frame(loop);});
+   if(c.level>=4)ctx.later(()=>{showOutline=false;},2400);
+   tapCtl(ctx,"STOP!",()=>{if(stopped==null){stopped=rAt();draw();ctx.submit({v:Math.round(stopped)});}});
+   return()=>({v:Math.round(stopped??rAt())});}},
+
+/* 27 ─ Seesaw balance */
+{id:"seesaw",name:"Balance the seesaw",family:"Wildcard",unit:"° tilt",
+ gen(rng,l){const left=ri(rng,7,19);return baseCfg("seesaw",l,rng,15,16,{left,
+   prompt:"Balance the seesaw",truth:"perfectly level",
+   sub:l<=2?`Left side weighs ${left}. Match it!`:l===3?"Weights hide their numbers soon…":"No numbers. Judge by size!"});},
+ error:(c,a)=>clamp(Math.abs((a.v??0)-c.left)*2.2,0,40),
+ result:(c,a,e)=>e===0?"perfectly balanced!":`tilted ${fmt(e,0)}°`,
+ perfect:c=>({v:c.left}),poor:c=>({v:c.left+9}),
+ render(ctx){const c=ctx.cfg;let weights=[],showNums=c.level<=3;
+   const svg=setSVG(ctx.stage,"");
+   const block=(x,y,w,label,color)=>`<rect x="${x}" y="${y}" width="${w}" height="52" rx="11" fill="${color}" stroke="#2B2B2B" stroke-width="5"/>`+
+     (showNums?svgText(x+w/2,y+36,label,26):"");
+   const draw=()=>{const total=weights.reduce((s,v)=>s+v,0);
+     let leftBlocks="",lx=120,remain=c.left;
+     [5,3,2,1].forEach(v=>{while(remain>=v){leftBlocks+=block(lx,368,34+v*13,v,"#EADBC6");lx+=42+v*13;remain-=v;}});
+     let rightBlocks="",rx=470;
+     weights.forEach(v=>{rightBlocks+=block(rx,368,34+v*13,v,"#FFB38A");rx+=42+v*13;});
+     svg.innerHTML=`<path d="M 400 430 L 345 545 L 455 545 Z" fill="#FFD968" stroke="#2B2B2B" stroke-width="6" stroke-linejoin="round"/>`+
+      `<rect x="70" y="420" width="660" height="26" rx="13" fill="#2B2B2B"/>`+leftBlocks+rightBlocks+
+      svgText(215,330,"left",26,"#6E6358")+svgText(585,330,"yours",26,"#6E6358")+
+      svgText(400,120,showNums?`yours: ${total}`:"add weights →",40);};
+   draw();if(c.level===3)ctx.later(()=>{showNums=false;draw();},3000);
+   ctx.controls.innerHTML=`<div class="ctl-group" style="flex-wrap:wrap">
+     ${[1,2,3,5].map(v=>`<button class="btn" data-w="${v}">+${v}</button>`).join("")}
+     <button class="btn ghosty" id="undoW">Undo</button></div>
+     <button class="btn primary" id="lockBtn">Balance!</button>`;
+   ctx.controls.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{
+     if(weights.length<9){weights.push(+b.dataset.w);sndPop();draw();}});
+   ctx.controls.querySelector("#undoW").onclick=()=>{weights.pop();draw();};
+   ctx.controls.querySelector("#lockBtn").onclick=()=>ctx.submit({v:weights.reduce((s,v)=>s+v,0),weights});
+   return()=>({v:weights.reduce((s,v)=>s+v,0),weights});}},
+
+/* 28 ─ Pendulum release into a cup */
+{id:"pendulum",name:"Pendulum drop",family:"Timing",unit:" studs",
+ gen(rng,l){const cup=ri(rng,240,560);return baseCfg("pendulum",l,rng,6,12,{cup,amp:250,
+   prompt:"Drop it in the cup",truth:"in the cup",
+   sub:"Tap RELEASE — the ball flies where it's heading."});},
+ error(c,a){const land=400+c.amp*Math.sin(a.v??0);return Math.abs(land-c.cup)/42;},
+ result(c,a,e){const land=400+c.amp*Math.sin(a.v??0);
+   return e<.6?"in the cup!":`${fmt(e)} studs ${land<c.cup?"short":"past"}`;},
+ perfect:c=>({v:Math.asin(clamp((c.cup-400)/c.amp,-1,1))}),
+ poor:c=>({v:Math.asin(clamp((c.cup-400)/c.amp,-1,1))+1.1}),
+ render(ctx){const c=ctx.cfg,t0=performance.now();let released=null,landX=null;
+   const phase=()=>(performance.now()-t0)/1000*(1.35+c.level*.22);
+   const svg=setSVG(ctx.stage,"");
+   const draw=()=>{const ph=released??phase(),bx=400+Math.sin(ph)*300,by=95+Math.cos(ph)*300;
+     let ball=`<circle cx="${bx}" cy="${by}" r="34" fill="#FFB38A" stroke="#2B2B2B" stroke-width="7"/>`;
+     if(released!=null){const t=clamp((performance.now()-landX.t)/620,0,1);
+       const fx=landX.from+(landX.to-landX.from)*t,fy=landX.y+(520-landX.y)*t*t;
+       ball=`<circle cx="${fx}" cy="${fy}" r="34" fill="#FFB38A" stroke="#2B2B2B" stroke-width="7"/>`;}
+     svg.innerHTML=`<line x1="400" y1="60" x2="${bx}" y2="${by}" stroke="#6E6358" stroke-width="6" stroke-dasharray="10 9"/>`+
+      `<circle cx="400" cy="60" r="16" fill="#2B2B2B"/>`+
+      `<path d="M ${c.cup-58} 500 L ${c.cup-42} 578 L ${c.cup+42} 578 L ${c.cup+58} 500" fill="none" stroke="#2EC4B6" stroke-width="13" stroke-linecap="round"/>`+
+      `<rect x="40" y="578" width="720" height="26" rx="13" fill="#EADBC6" stroke="#2B2B2B" stroke-width="5"/>`+ball;};
+   draw();ctx.frame(function loop(){draw();ctx.frame(loop);});
+   tapCtl(ctx,"RELEASE!",()=>{if(released!=null)return;released=phase();
+     const bx=400+Math.sin(released)*300,by=95+Math.cos(released)*300;
+     landX={from:bx,y:by,to:400+c.amp*Math.sin(released),t:performance.now()};
+     ctx.later(()=>ctx.submit({v:+released.toFixed(3)}),750);});
+   return()=>({v:+(released??phase()).toFixed(3)});}},
+
+/* 29 ─ Cannon power to an exact distance */
+{id:"cannon",name:"Cannon to the flag",family:"Wildcard",unit:" studs",
+ gen(rng,l){const dist=ri(rng,8,18);return baseCfg("cannon",l,rng,10,13,{dist,k:.0034,
+   prompt:`Fire it ${dist} studs`,truth:`${dist} studs away`,
+   sub:l>=4?"Power wobbles as it charges!":"Hold to charge power, release to fire."});},
+ error:(c,a)=>Math.abs(c.k*(a.v??0)**2-c.dist),
+ result(c,a,e){const land=c.k*(a.v??0)**2;
+   return `landed ${fmt(land)} studs · ${fmt(e)} ${land<c.dist?"short":"long"}`;},
+ perfect:c=>({v:Math.sqrt(c.dist/c.k)}),
+ poor:c=>({v:Math.sqrt((c.dist+11)/c.k)}),
+ render(ctx){const c=ctx.cfg;let power=0,charging=false,flight=null,t0=0;
+   const svg=setSVG(ctx.stage,""),ox=120,oy=520,px=33,landX=()=>ox+c.k*power*power*px;
+   const draw=()=>{let ball="";
+     if(flight!=null){const t=clamp((performance.now()-flight)/900,0,1);
+       ball=`<circle cx="${ox+(landX()-ox)*t}" cy="${oy-Math.sin(t*Math.PI)*(110+power*1.9)}" r="25" fill="#2B2B2B"/>`;}
+     svg.innerHTML=`<rect x="40" y="520" width="720" height="28" rx="14" fill="#EADBC6" stroke="#2B2B2B" stroke-width="5"/>`+
+      `<line x1="${ox+c.dist*px}" y1="520" x2="${ox+c.dist*px}" y2="408" stroke="#2B2B2B" stroke-width="7"/>`+
+      `<path d="M ${ox+c.dist*px} 408 L ${ox+c.dist*px+58} 430 L ${ox+c.dist*px} 452 Z" fill="#2EC4B6" stroke="#2B2B2B" stroke-width="5"/>`+
+      `<circle cx="${ox}" cy="${oy-8}" r="44" fill="#6E6358" stroke="#2B2B2B" stroke-width="7"/>`+
+      `<rect x="${ox-8}" y="${oy-72}" width="118" height="46" rx="23" fill="#2B2B2B" transform="rotate(-32 ${ox} ${oy-40})"/>`+ball+
+      `<rect x="250" y="66" width="360" height="34" rx="17" fill="#FFF6EA" stroke="#2B2B2B" stroke-width="6"/>`+
+      `<rect x="256" y="72" width="${348*power/100}" height="22" rx="11" fill="#FFB38A"/>`+
+      svgText(430,140,"power",26,"#6E6358");};
+   draw();
+   ctx.frame(function loop(){if(charging){const t=(performance.now()-t0)/1000;
+       power=clamp(t*42*(c.level>=4?1+.16*Math.sin(t*7):1),0,100);draw();}ctx.frame(loop);});
+   holdCtl(ctx,{label:"HOLD TO CHARGE",holdingLabel:"FIRE!",
+     onStart:()=>{charging=true;t0=performance.now();power=0;},
+     onRelease:()=>{charging=false;flight=performance.now();
+       ctx.later(()=>ctx.submit({v:Math.round(power)}),1000);}});
+   return()=>({v:Math.round(power)});}},
+
+/* 30 ─ Slice a fruit through the center */
+{id:"slice",name:"Slice through the middle",family:"Drawing",unit:"%",
+ gen(rng,l){return baseCfg("slice",l,rng,40,11,{r:l>=5?105:135,cx:400,cy:320,
+   prompt:"Slice through the middle",truth:"through the exact center",
+   sub:l>=4?"It's moving! Swipe through the center.":"Swipe a line through the exact center."});},
+ error(c,a){const p=a.path||[];if(p.length<2)return c.range*1.5;
+   const[x1,y1]=p[0],[x2,y2]=p[p.length-1],dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1;
+   const dist=Math.abs((c.cx-x1)*dy-(c.cy-y1)*dx)/len;
+   return dist/(c.r*2)*100+(len<c.r?.5*40:0);},
+ result:(c,a,e)=>`${fmt(e,0)}% off center`,
+ perfect:c=>({path:[[c.cx-c.r-60,c.cy],[c.cx+c.r+60,c.cy]]}),
+ poor:c=>({path:[[c.cx-c.r-60,c.cy+c.r*.85],[c.cx+c.r+60,c.cy+c.r*.85]]}),
+ render(ctx){const c=ctx.cfg,t0=performance.now();
+   const center=()=>c.level>=4?[c.cx+Math.sin((performance.now()-t0)/620)*95,
+                                  c.cy+Math.cos((performance.now()-t0)/830)*55]:[c.cx,c.cy];
+   return drawMechanic(ctx,{submitOnRelease:true,
+     tick:()=>c.level>=4,
+     underlay(g){const[x,y]=center();
+       g.fillStyle="#FFB38A";g.strokeStyle="#2B2B2B";g.lineWidth=7;
+       g.beginPath();g.arc(x,y,c.r,0,7);g.fill();g.stroke();
+       g.fillStyle="#9AD1A5";g.beginPath();g.ellipse(x+18,y-c.r-12,42,20,-.5,0,7);g.fill();g.stroke();
+       g.strokeStyle="#8A6B4A";g.lineWidth=9;g.beginPath();g.moveTo(x,y-c.r+8);g.lineTo(x+8,y-c.r-30);g.stroke();}});}},
+
+/* 31 ─ Trace a wavy path */
+{id:"trace",name:"Trace the wave",family:"Drawing",unit:"%",
+ gen(rng,l){return baseCfg("trace",l,rng,20,14,{amp:ri(rng,70,130),freq:rf(rng,1.6,2.6)+l*.25,phase:rf(rng,0,6.28),
+   prompt:"Trace the wave",truth:"right on the wave",
+   sub:l>=3?"The wave fades as you draw!":"Draw right on top of the wave."});},
+ error(c,a){const p=a.path||[];if(p.length<6)return c.range*1.5;
+   const waveY=x=>320+c.amp*Math.sin((x-90)/620*Math.PI*2*c.freq+c.phase);
+   const dev=p.reduce((s,q)=>s+Math.abs(q[1]-waveY(q[0])),0)/p.length;
+   const cover=clamp((Math.max(...p.map(q=>q[0]))-Math.min(...p.map(q=>q[0])))/620,0,1);
+   return dev/6.2+(1-cover)*22;},
+ result:(c,a,e)=>`avg ${fmt(e)}% off the wave`,
+ perfect:c=>({path:Array.from({length:40},(_,i)=>{const x=90+620*i/39;
+   return[x,320+c.amp*Math.sin((x-90)/620*Math.PI*2*c.freq+c.phase)];})}),
+ poor:c=>({path:Array.from({length:40},(_,i)=>[90+620*i/39,320+105])}),
+ render(ctx){const c=ctx.cfg;let alpha=1;const t0=Date.now();
+   return drawMechanic(ctx,{tick:()=>{if(c.level>=3){const a=clamp(1-(Date.now()-t0-2200)/2600,.08,1);
+       if(Math.abs(a-alpha)>.03){alpha=a;return true;}}return false;},
+     underlay(g){g.strokeStyle=`rgba(110,99,88,${alpha})`;g.lineWidth=8;g.setLineDash([18,14]);g.beginPath();
+       for(let x=90;x<=710;x+=8){const y=320+c.amp*Math.sin((x-90)/620*Math.PI*2*c.freq+c.phase);
+         x===90?g.moveTo(x,y):g.lineTo(x,y);}g.stroke();g.setLineDash([]);
+       g.fillStyle="#FFB38A";g.strokeStyle="#2B2B2B";g.lineWidth=5;
+       g.beginPath();g.arc(90,320+c.amp*Math.sin(c.phase),15,0,7);g.fill();g.stroke();}});}},
+
+/* 32 ─ Point an arrow at a hidden target */
+{id:"arrow",name:"Point at the hidden target",family:"Memory",unit:"°",
+ gen(rng,l){const target=ri(rng,0,359);return baseCfg("arrow",l,rng,45,13,{target,
+   flash:[1e9,3400,2500,1700,1100][l-1],prompt:"Point at the target",
+   truth:"right at the target",sub:l===1?"Aim the arrow at the star.":"Memorize the star, then aim!"});},
+ error:(c,a)=>angDiff(a.v??0,c.target),
+ result:(c,a,e)=>`${fmt(e,0)}° off target`,
+ perfect:c=>({v:c.target}),poor:c=>({v:(c.target+80)%360}),
+ render(ctx){const c=ctx.cfg;let show=true;
+   const get=armMechanic(ctx,{initial:(c.target+120)%360,tick:()=>{},
+     fromPoint:p=>((Math.atan2(320-p.y,p.x-400)*180/Math.PI)+360)%360,
+     attempt:v=>({v:Math.round(v)}),
+     draw(angle){const[tx,ty]=polar(400,320,248,c.target),[ax,ay]=polar(400,320,190,angle);
+       const star=show?`<path d="M ${tx} ${ty-42} L ${tx+13} ${ty-13} L ${tx+42} ${ty-10} L ${tx+20} ${ty+12}
+          L ${tx+27} ${ty+42} L ${tx} ${ty+24} L ${tx-27} ${ty+42} L ${tx-20} ${ty+12} L ${tx-42} ${ty-10}
+          L ${tx-13} ${ty-13} Z" fill="#FFD968" stroke="#2B2B2B" stroke-width="6" stroke-linejoin="round"/>`:"";
+       return `<circle cx="400" cy="320" r="248" fill="none" stroke="#EADBC6" stroke-width="7" stroke-dasharray="8 16"/>`+star+
+        `<line x1="${polar(400,320,70,angle+180).join('" y1="')}" x2="${ax}" y2="${ay}" stroke="#2B2B2B" stroke-width="13" stroke-linecap="round"/>`+
+        `<path d="M ${ax} ${ay} L ${polar(400,320,140,angle+14).join(" ")} L ${polar(400,320,140,angle-14).join(" ")} Z"
+           fill="#FFB38A" stroke="#2B2B2B" stroke-width="6" stroke-linejoin="round"/>`+
+        `<circle cx="400" cy="320" r="20" fill="#2B2B2B"/>`;}});
+   if(c.flash<1e8)ctx.later(()=>{show=false;},c.flash);
+   return get;}},
+];
+const CH_BY_ID={};CHALLENGES.forEach(c=>CH_BY_ID[c.id]=c);
+function makeCfg(id,level,rng){
+  const cfg=CH_BY_ID[id].gen(rng||Math.random,clamp(level,1,5));
+  cfg.unit=CH_BY_ID[id].unit;return cfg;
+}
+
+/* =====================================================================
+   GAME ENGINE — solo vs Ghosts, practice, and peer-to-peer party.
+   The host device owns round flow + scoring; guests send input
+   records and the host recomputes error with computeResult().
+   Timing challenges are measured locally on each device, so network
+   latency does not decide them; the host enforces deadline + grace.
+   ===================================================================== */
+const COLORS=["#FFB38A","#FFD968","#9AD1A5","#C9B8F5","#F5A8C0","#8FD0E8","#F2C894","#B8E0C8","#E8B4F0","#FFC4A3","#A8D8B9","#F9E08A"];
+const GHOST_NAMES=["Milo","Pip","Noodle","Biscuit","Waffle","Pickle","Sprout","Mochi","Pretzel","Button","Tofu","Sprinkle"];
+const PEER_PREFIX="nailed-it-party-v1-";
+let S=null;               // session
+let sessionMatches=0;     // rematches this page-load (level nudge)
+const screenEl=$("#screen");
+
+function myName(){return (store.get("name","")||"Player").slice(0,14);}
+function cleanName(s){return String(s||"").replace(/[<>"']/g,"").trim().slice(0,14)||"Player";}
+function setPlaying(on,label){
+  document.body.classList.toggle("playing",on);
+  const chip=$("#modeChip");chip.hidden=!label;chip.textContent=label||"";
+  if(!on)window.scrollTo(0,0);
+}
+function clearAttemptTimers(){
+  if(!S)return;
+  (S.timers||[]).forEach(clearTimeout);(S.intervals||[]).forEach(clearInterval);
+  (S.rafs||[]).forEach(cancelAnimationFrame);
+  S.timers=[];S.intervals=[];S.rafs=[];
+}
+function teardownPeer(){
+  if(!S)return;S.leaving=true;
+  try{if(S.mode==="host")broadcast({type:"hostLeft"});}catch(e){}
+  try{(S.conns||new Map()).forEach(c=>{try{c.close();}catch(e){}});}catch(e){}
+  try{if(S.hostConn)S.hostConn.close();}catch(e){}
+  try{if(S.peer)S.peer.destroy();}catch(e){}
+}
+function goHome(){
+  clearAttemptTimers();teardownPeer();S=null;renderHome();
+}
+
+/* ---------- game shell: prompt / stage / controls / players ---------- */
+function gameShell(meta,prompt,sub){
+  setPlaying(true,S&&S.mode==="guest"?"Room "+S.code:S&&S.mode==="host"?"Room "+S.code:
+    S&&S.mode==="solo"?"Solo vs Ghosts":"Practice");
+  screenEl.innerHTML=`<div class="game">
+    <section class="g-prompt card">
+      <div class="meta">${meta}</div>
+      <div class="prompt">${esc(prompt)}</div>
+      <div class="sub">${esc(sub||"")}</div>
+      <div class="timer-track"><div class="timer-fill" id="timerFill"></div></div>
+    </section>
+    <div class="stage-wrap"><div class="stage" id="stage"></div></div>
+    <div class="g-controls" id="controls"></div>
+    <div class="g-players" id="playersStrip"></div>
+  </div>`;
+  updatePlayersStrip();
+  return{stage:$("#stage"),controls:$("#controls"),timer:$("#timerFill")};
+}
+function updatePlayersStrip(doneIds){
+  const el=$("#playersStrip");if(!el||!S)return;
+  el.innerHTML=S.players.map(p=>{
+    const done=doneIds&&doneIds.has(p.id);
+    return `<span class="pchip ${done?"done":""} ${p.away?"away":""}">
+      <span class="avatar ${p.id===S.myId?"you":""}" style="${p.id===S.myId?"":`background:${p.color}`}">
+      ${p.id===S.myId?"YOU":esc((p.name||"?")[0].toUpperCase())}</span>
+      ${esc(p.name)}${p.ghost?' <span class="tag">Ghost</span>':""}${p.away?' <span class="tag away">away</span>':""}
+      ${done?" ✓":""} · ${p.total||0}</span>`;}).join("");
+}
+function roundMeta(cfg){
+  const bits=[];
+  if(S.mode!=="practice")bits.push(`<span class="chip sand">Round ${S.roundIdx+1} / ${S.plan.length}</span>`);
+  bits.push(`<span class="chip peach">${esc(CH_BY_ID[cfg.id].name)}</span>`);
+  bits.push(`<span class="chip">Level ${cfg.level} · ${LEVEL_NAME[cfg.level]}</span>`);
+  if(cfg.double)bits.push(`<span class="chip gold">★ Double points</span>`);
+  return bits.join("");
+}
+
+/* ---------- intro → attempt → waiting ---------- */
+function showIntro(cfg,then){
+  clearAttemptTimers();
+  const{stage,controls,timer}=gameShell(roundMeta(cfg),cfg.prompt,cfg.sub);
+  stage.innerHTML=`<div class="overlay"><div class="chip peach">${esc(CH_BY_ID[cfg.id].family)} · Level ${cfg.level}</div>
+    <div class="big-num pop">${esc(cfg.prompt)}</div>
+    <div class="muted" style="font-weight:800">${esc(cfg.sub||"")}</div></div>`;
+  controls.innerHTML=`<div class="chip sand" style="align-self:center">Get ready…</div>`;
+  const t0=performance.now(),dur=S.mode==="practice"?1100:2100;
+  const iv=setInterval(()=>{timer.style.width=clamp(100-(performance.now()-t0)/dur*100,0,100)+"%";},50);
+  S.intervals.push(iv);
+  S.timers.push(setTimeout(()=>{clearInterval(iv);then();},dur));
+}
+function showAttempt(cfg,onSubmit){
+  clearAttemptTimers();
+  const{stage,controls,timer}=gameShell(roundMeta(cfg),cfg.prompt,cfg.sub);
+  let submitted=false,getAttempt=()=>({});
+  const ctx={stage,controls,cfg,
+    later:(fn,ms)=>{const id=setTimeout(fn,ms);S.timers.push(id);return id;},
+    every:(fn,ms)=>{const id=setInterval(fn,ms);S.intervals.push(id);return id;},
+    frame:fn=>{const id=requestAnimationFrame(fn);S.rafs.push(id);return id;},
+    submit:attempt=>{
+      if(submitted)return;submitted=true;sndLock();
+      const ov=document.createElement("div");ov.className="overlay";ov.id="waitOverlay";
+      ov.innerHTML=`<div class="big-num pop">Locked in!</div>
+        <div class="muted" style="font-weight:800" id="waitLine">Waiting for everyone…</div>`;
+      stage.appendChild(ov);
+      controls.innerHTML=`<div class="chip sand" style="align-self:center">✓ Attempt locked</div>`;
+      onSubmit(attempt||{});
+    }};
+  try{getAttempt=CH_BY_ID[cfg.id].render(ctx)||getAttempt;}
+  catch(err){stage.innerHTML=`<div class="overlay"><b>Oops — this challenge hit a snag.</b>
+    <span class="muted">${esc(err.message||err)}</span></div>`;
+    controls.innerHTML=`<button class="btn primary" id="skipBtn">Skip round</button>`;
+    $("#skipBtn").onclick=()=>ctx.submit({});}
+  const t0=performance.now();
+  const iv=setInterval(()=>{
+    const left=1-(performance.now()-t0)/(cfg.dur*1000);
+    timer.style.width=clamp(left*100,0,100)+"%";
+    if(left<=0){clearInterval(iv);if(!submitted){let a={};try{a=getAttempt()||{};}catch(e){}ctx.submit(a);}}
+  },80);
+  S.intervals.push(iv);
+}
+
+/* ---------- ghosts ---------- */
+function makeGhosts(n,startIdx){
+  return Array.from({length:n},(_,i)=>({id:"ghost"+(startIdx+i),
+    name:GHOST_NAMES[(startIdx+i)%GHOST_NAMES.length],ghost:true,
+    color:COLORS[(startIdx+i+2)%COLORS.length],total:0}));
+}
+function ghostResult(cfg){
+  const spread=.34+cfg.level*.045;
+  const eff=Math.abs(gauss(Math.random))*cfg.range*spread;
+  const ratio=eff/cfg.range,tier=tierFor(ratio);
+  let score=scoreFor(eff,cfg.range)+tier.bonus;if(cfg.double)score*=2;
+  return{error:eff,eff,ratio,tier:tier.name,score,text:"Ghost attempt"};
+}
+
+/* ---------- reveal & podium ---------- */
+function confetti(stage){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  for(let i=0;i<36;i++){const d=document.createElement("div");d.className="confetti";
+    d.style.left=Math.random()*96+"%";d.style.top="-20px";
+    d.style.background=COLORS[i%COLORS.length];
+    d.style.animationDelay=(Math.random()*.5)+"s";stage.appendChild(d);
+    setTimeout(()=>d.remove(),2400);}
+}
+function renderReveal(cfg,entries,isFinal){
+  clearAttemptTimers();
+  const{stage,controls,timer}=gameShell(roundMeta(cfg),
+    CH_BY_ID[cfg.id].name+" — reveal","Closest wins. Teal is the true answer.");
+  timer.style.width="100%";stage.classList.add("scrollable");
+  const ranked=[...entries].sort((a,b)=>a.eff-b.eff);
+  ranked.forEach((e,i)=>e.rank=i+1);
+  const display=[...ranked].reverse(); // farthest first, closest last (doc 7.2)
+  const me=entries.find(e=>e.id===S.myId);
+  stage.innerHTML=`<div class="reveal-list">
+    <div class="truth-banner">True answer: ${esc(cfg.truth)}</div>
+    ${display.map((e,i)=>`<div class="rrow ${e.id===S.myId?"me":""} ${e.tier==="NAILED IT"?"nailed":""}"
+        style="animation-delay:${(i*.32).toFixed(2)}s">
+      <span class="rank">${e.rank}</span>
+      <span class="avatar ${e.id===S.myId?"you":""}" style="${e.id===S.myId?"":`background:${e.color}`}">
+        ${e.id===S.myId?"YOU":esc((e.name||"?")[0].toUpperCase())}</span>
+      <span>${esc(e.name)}${e.ghost?' <span class="tag">Ghost</span>':""}<br>
+        <span class="err">${esc(e.text)}</span></span>
+      <span class="errbar"><i style="width:${clamp(100-e.ratio*130,3,100)}%"></i></span>
+      <span class="score">${e.score}<span class="tier">${esc(e.tier)}</span></span>
+    </div>`).join("")}
+  </div>`;
+  updatePlayersStrip();
+  if(me){if(me.tier==="NAILED IT"){sndNailed();confetti(stage);}else sndTier(me.ratio);}
+  if(S.mode==="practice"){
+    controls.innerHTML=`<button class="btn" id="againBtn">↻ Same challenge</button>
+      <button class="btn primary" id="nextBtn">🎲 Random challenge</button>
+      <button class="btn ghosty" id="pickBtn">All 32</button>`;
+    $("#againBtn").onclick=()=>startPractice(cfg.id,cfg.level);
+    $("#nextBtn").onclick=()=>startPractice(CHALLENGES[Math.floor(Math.random()*32)].id,cfg.level);
+    $("#pickBtn").onclick=goHome;
+  }else if(S.mode==="guest"){
+    controls.innerHTML=`<div class="chip sand" style="align-self:center">${isFinal?"Final scores coming up…":"Waiting for the host…"}</div>`;
+  }else{
+    controls.innerHTML=`<button class="btn primary" id="nextBtn">${isFinal?"🏆 Final podium":"Next round →"}</button>`;
+    $("#nextBtn").onclick=()=>{sndPop();isFinal?showPodium():advanceRound();};
+  }
+}
+function showPodium(){
+  if(S)S.inMatch=false;
+  clearAttemptTimers();
+  const cfg=S.cfg||{id:S.plan[S.plan.length-1].id,level:5};
+  const{stage,controls}=gameShell(`<span class="chip gold">🏆 Final</span>`,"Podium",
+    S.mode==="guest"?"Thanks for playing!":"Rematch reshuffles challenges & levels.");
+  stage.classList.add("scrollable");
+  const ranked=[...S.players].sort((a,b)=>(b.total||0)-(a.total||0));
+  const top=ranked.slice(0,3),order=[top[1],top[0],top[2]].filter(Boolean);
+  const cls=p=>p===top[0]?"first":p===top[1]?"second":"third";
+  const medal=p=>p===top[0]?"🥇":p===top[1]?"🥈":"🥉";
+  stage.innerHTML=`<div class="reveal-list">
+    <div class="podium">${order.map(p=>`<div class="pod ${cls(p)}">
+      <div class="who">${medal(p)} ${esc(p.name)}${p.ghost?' <span class="tag">Ghost</span>':""}</div>
+      <div class="muted" style="font-weight:900">${p.total||0} pts</div>
+      <div class="block">${ranked.indexOf(p)+1}</div></div>`).join("")}</div>
+    ${ranked.map((p,i)=>`<div class="rrow ${p.id===S.myId?"me":""}">
+      <span class="rank">${i+1}</span>
+      <span class="avatar ${p.id===S.myId?"you":""}" style="${p.id===S.myId?"":`background:${p.color}`}">
+        ${p.id===S.myId?"YOU":esc((p.name||"?")[0].toUpperCase())}</span>
+      <span>${esc(p.name)}${p.ghost?' <span class="tag">Ghost</span>':""}</span>
+      <span class="score">${p.total||0}<span class="tier">points</span></span></div>`).join("")}
+  </div>`;
+  updatePlayersStrip();sndNailed();confetti(stage);
+  if(S.mode==="guest"){
+    controls.innerHTML=`<div class="chip sand" style="align-self:center">Waiting for the host to rematch…</div>
+      <button class="btn ghosty" id="leaveBtn">Leave room</button>`;
+    $("#leaveBtn").onclick=goHome;
+  }else{
+    controls.innerHTML=`<button class="btn primary" id="rematchBtn">↻ Rematch — new mix!</button>
+      ${S.mode==="host"?'<button class="btn" id="lobbyBtn">Back to lobby</button>':""}
+      <button class="btn ghosty" id="leaveBtn">${S.mode==="host"?"End room":"Home"}</button>`;
+    $("#rematchBtn").onclick=()=>{sessionMatches++;startMatch();};
+    const lb=$("#lobbyBtn");if(lb)lb.onclick=()=>{broadcastLobby();renderLobby();};
+    $("#leaveBtn").onclick=goHome;
+  }
+  if(S.mode==="host")broadcast({type:"podium",players:S.players});
+}
+
+/* ---------- match flow (host / solo authority) ---------- */
+function startMatch(){
+  S.inMatch=true;
+  const history=store.get("history",{counts:{},last:{},matchIndex:0});
+  S.plan=planMatch({rounds:S.rounds,history,sessionMatches});
+  recordHistory(S.plan);
+  S.players=S.players.filter(p=>!p.ghost);
+  S.players.forEach(p=>p.total=0);
+  if(S.mode==="solo")S.players.push(...makeGhosts(7,Math.floor(Math.random()*5)));
+  if(S.mode==="host"&&S.fillGhosts&&S.players.length<8)
+    S.players.push(...makeGhosts(8-S.players.length,Math.floor(Math.random()*5)));
+  S.roundIdx=0;
+  startRound();
+}
+function startRound(){
+  const step=S.plan[S.roundIdx];
+  S.cfg=makeCfg(step.id,step.level);
+  S.cfg.double=S.roundIdx===S.plan.length-1;
+  S.submissions=new Map();S.revealed=false;
+  if(S.mode==="host")broadcast({type:"intro",cfg:S.cfg,roundIdx:S.roundIdx,
+    planLength:S.plan.length,players:S.players});
+  showIntro(S.cfg,()=>{
+    S.attemptStart=Date.now();
+    showAttempt(S.cfg,attempt=>recordSubmission(S.myId,attempt));
+    if(S.mode==="host")S.timers.push(setTimeout(finishRound,(S.cfg.dur+2.5)*1000));
+  });
+}
+function recordSubmission(playerId,attempt){
+  if(S.revealed||S.submissions.has(playerId))return;
+  S.submissions.set(playerId,attempt);
+  const done=new Set(S.submissions.keys());updatePlayersStrip(done);
+  if(S.mode==="host")broadcast({type:"progress",done:[...done]});
+  const humans=S.players.filter(p=>!p.ghost&&!p.away);
+  if(humans.every(p=>S.submissions.has(p.id)))finishRound();
+}
+function finishRound(){
+  if(S.revealed)return;S.revealed=true;
+  const cfg=S.cfg,isFinal=S.roundIdx===S.plan.length-1;
+  const entries=S.players.map(p=>{
+    let r;
+    if(p.ghost)r=ghostResult(cfg);
+    else if(S.submissions.has(p.id))r=computeResult(cfg,S.submissions.get(p.id));
+    else r={error:cfg.range*1.5,eff:cfg.range*1.5,ratio:1.5,tier:"Whoa, far",
+            score:scoreFor(cfg.range*1.5,cfg.range)*(cfg.double?2:1),text:"no attempt"};
+    p.total=(p.total||0)+r.score;
+    return Object.assign({id:p.id,name:p.name,color:p.color,ghost:!!p.ghost},r);
+  });
+  if(S.mode==="host")broadcast({type:"reveal",cfg,entries,players:S.players,
+    roundIdx:S.roundIdx,planLength:S.plan.length,isFinal});
+  renderReveal(cfg,entries,isFinal);
+}
+function advanceRound(){S.roundIdx++;startRound();}
+
+/* ---------- practice & solo entry ---------- */
+function startPractice(id,level){
+  clearAttemptTimers();teardownPeer();
+  S={mode:"practice",myId:"me",players:[{id:"me",name:myName(),color:COLORS[0],total:0}],
+     timers:[],intervals:[],rafs:[],plan:[{id,level}],roundIdx:0};
+  const cfg=makeCfg(id,level);S.cfg=cfg;
+  showIntro(cfg,()=>showAttempt(cfg,attempt=>{
+    const r=computeResult(cfg,attempt);
+    renderReveal(cfg,[Object.assign({id:"me",name:myName(),color:COLORS[0]},r)],false);
+  }));
+}
+function startSolo(rounds){
+  clearAttemptTimers();teardownPeer();
+  S={mode:"solo",myId:"me",rounds,timers:[],intervals:[],rafs:[],
+     players:[{id:"me",name:myName(),color:COLORS[0],total:0}]};
+  startMatch();
+}
+
+/* ---------- peer-to-peer multiplayer (PeerJS / WebRTC) ---------- */
+function genCode(){
+  const chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let s="";
+  for(let i=0;i<5;i++)s+=chars[Math.floor(Math.random()*chars.length)];
+  return s;
+}
+function peerReady(){return typeof Peer!=="undefined";}
+function broadcast(msg){
+  if(!S||!S.conns)return;
+  S.conns.forEach(c=>{try{if(c.open)c.send(msg);}catch(e){}});
+}
+function broadcastLobby(){
+  broadcast({type:"lobby",players:S.players.filter(p=>!p.ghost),rounds:S.rounds,code:S.code});
+}
+function inviteLink(){
+  if(location.protocol==="file:")return "Room code: "+S.code;
+  return location.origin+location.pathname+"?room="+S.code;
+}
+function hostRoom(name){
+  if(!peerReady()){renderHome("Multiplayer needs the PeerJS library, which didn't load (offline?). Solo and Practice still work!");return;}
+  clearAttemptTimers();teardownPeer();
+  const code=genCode();
+  S={mode:"host",myId:"host",code,rounds:9,fillGhosts:true,timers:[],intervals:[],rafs:[],
+     conns:new Map(),players:[{id:"host",name,host:true,color:COLORS[0],total:0}]};
+  renderConnecting("Creating your room…","Setting up the peer-to-peer connection.");
+  const peer=new Peer(PEER_PREFIX+code,{debug:0});S.peer=peer;
+  peer.on("open",()=>{if(S&&S.peer===peer)renderLobby();});
+  peer.on("connection",conn=>{
+    conn.on("data",msg=>hostOnMessage(conn,msg));
+    conn.on("close",()=>{
+      const p=S.players.find(x=>x.id===conn.peer);
+      if(p&&!p.ghost){p.away=true;broadcastLobby();
+        const strip=$("#playersStrip");if(strip)updatePlayersStrip(new Set(S.submissions?S.submissions.keys():[]));
+        const humans=S.players.filter(x=>!x.ghost&&!x.away);
+        if(S.cfg&&!S.revealed&&humans.length&&humans.every(x=>S.submissions.has(x.id)))finishRound();
+        const list=$("#lobbyPlayers");if(list)renderLobby();}
+      S.conns.delete(conn.peer);
+    });
+    conn.on("error",()=>{});
+  });
+  peer.on("error",err=>{
+    if(err&&err.type==="unavailable-id"&&S&&S.peer===peer){hostRoom(name);return;} // code clash: reroll
+    if(S&&S.peer===peer)renderHome("Couldn't create a room ("+(err&&err.type||"network error")+"). Check your connection and try again — Solo still works.");
+  });
+}
+function hostOnMessage(conn,msg){
+  if(!msg||typeof msg!=="object")return;
+  if(msg.type==="hello"){
+    const humans=S.players.filter(p=>!p.ghost&&!p.away);
+    if(S.inMatch){conn.send({type:"busy"});return;}
+    if(humans.length>=12){conn.send({type:"full"});return;}
+    const existing=S.players.find(p=>p.id===conn.peer);
+    if(!existing)S.players.push({id:conn.peer,name:cleanName(msg.name),
+      color:COLORS[S.players.length%COLORS.length],total:0});
+    else{existing.away=false;existing.name=cleanName(msg.name);}
+    S.conns.set(conn.peer,conn);
+    conn.send({type:"welcome",myId:conn.peer,code:S.code,rounds:S.rounds,
+      players:S.players.filter(p=>!p.ghost)});
+    broadcastLobby();
+    if($("#lobbyPlayers"))renderLobby();
+  }
+  if(msg.type==="submit"&&S.cfg&&msg.roundIdx===S.roundIdx){
+    recordSubmission(conn.peer,msg.attempt||{});
+  }
+}
+function joinRoom(name,code){
+  if(!peerReady()){renderHome("Multiplayer needs the PeerJS library, which didn't load (offline?). Solo and Practice still work!");return;}
+  clearAttemptTimers();teardownPeer();
+  code=String(code||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,5);
+  if(code.length<4){renderHome("Enter the 5-character room code from your host.");return;}
+  S={mode:"guest",myId:null,code,rounds:9,timers:[],intervals:[],rafs:[],players:[],plan:[],roundIdx:0};
+  renderConnecting("Joining room "+code+"…","Connecting directly to the host's device.");
+  const peer=new Peer({debug:0});S.peer=peer;
+  const failTimer=setTimeout(()=>{
+    if(S&&S.peer===peer&&!S.myId)renderHome("Couldn't reach room "+code+". Is the host's tab still open with that code?");},14000);
+  peer.on("open",()=>{
+    const conn=peer.connect(PEER_PREFIX+code,{reliable:true});S.hostConn=conn;
+    conn.on("open",()=>conn.send({type:"hello",name}));
+    conn.on("data",msg=>{clearTimeout(failTimer);guestOnMessage(msg);});
+    conn.on("close",()=>{
+      if(S&&!S.leaving&&S.mode==="guest")
+        renderHome("The host left, so the room closed. Create your own room and share the code!");
+    });
+    conn.on("error",()=>{});
+  });
+  peer.on("error",err=>{
+    clearTimeout(failTimer);
+    if(S&&S.peer===peer&&!S.myId)
+      renderHome(err&&err.type==="peer-unavailable"
+        ?"No room with code "+code+" — check the code, and that the host's tab is open."
+        :"Connection hiccup ("+(err&&err.type||"network")+"). Try joining again.");
+  });
+}
+function guestOnMessage(msg){
+  if(!msg||typeof msg!=="object"||!S)return;
+  if(msg.type==="welcome"){
+    S.myId=msg.myId;S.code=msg.code;S.rounds=msg.rounds;S.players=msg.players;renderLobby();
+  }else if(msg.type==="lobby"){
+    S.players=msg.players;S.rounds=msg.rounds;
+    if($("#lobbyPlayers"))renderLobby();
+  }else if(msg.type==="busy"){
+    renderHome("That match is already running. Ask the host to start a new match, then join from the lobby.");
+  }else if(msg.type==="full"){
+    renderHome("That room is full (12 players max).");
+  }else if(msg.type==="intro"){
+    S.cfg=msg.cfg;S.roundIdx=msg.roundIdx;
+    S.plan=Array.from({length:msg.planLength},()=>({id:msg.cfg.id,level:msg.cfg.level}));
+    S.players=msg.players;
+    showIntro(msg.cfg,()=>showAttempt(msg.cfg,attempt=>{
+      try{S.hostConn.send({type:"submit",roundIdx:S.roundIdx,attempt});}catch(e){}
+      updatePlayersStrip(new Set([S.myId]));
+    }));
+  }else if(msg.type==="progress"){
+    updatePlayersStrip(new Set(msg.done||[]));
+    const wl=$("#waitLine");
+    if(wl)wl.textContent=`${(msg.done||[]).length} locked in — waiting for the rest…`;
+  }else if(msg.type==="reveal"){
+    S.cfg=msg.cfg;S.roundIdx=msg.roundIdx;S.players=msg.players;
+    S.plan=Array.from({length:msg.planLength},()=>({id:msg.cfg.id,level:msg.cfg.level}));
+    renderReveal(msg.cfg,msg.entries,msg.isFinal);
+  }else if(msg.type==="podium"){
+    S.players=msg.players;showPodium();
+  }else if(msg.type==="hostLeft"){
+    if(!S.leaving)renderHome("The host ended the room. Create your own and share the code!");
+  }
+}
+function renderConnecting(title,sub){
+  setPlaying(false,"");
+  screenEl.innerHTML=`<div class="lobby"><section class="card panel" style="text-align:center;margin-top:8vh">
+    <h2>${esc(title)}</h2><p>${esc(sub)}</p><div class="spinner"></div>
+    <button class="btn ghosty" id="cancelBtn">Cancel</button></section></div>`;
+  $("#cancelBtn").onclick=goHome;
+}
+function renderLobby(){
+  if(S)S.inMatch=false;
+  setPlaying(false,"Room "+S.code);
+  const isHost=S.mode==="host";
+  const humans=S.players.filter(p=>!p.ghost);
+  screenEl.innerHTML=`<div class="lobby">
+    <section class="card panel" style="text-align:center">
+      <div class="chip sand">Room code — share it!</div>
+      <div class="room-code">${esc(S.code)}</div>
+      <p>Friends open this page, tap <b>Join</b>, and enter the code — or use your invite link.
+      ${isHost?"Keep this tab open: your device runs the match.":"The host starts when everyone's in."}</p>
+      <div class="row"><button class="btn" id="copyBtn">🔗 Copy invite link</button></div>
+      <div id="lobbyPlayers" class="player-list" style="text-align:left">
+        ${humans.map(p=>`<div class="prow">
+          <span class="avatar ${p.id===S.myId?"you":""}" style="${p.id===S.myId?"":`background:${p.color}`}">
+            ${p.id===S.myId?"YOU":esc((p.name||"?")[0].toUpperCase())}</span>
+          ${esc(p.name)}${p.host?' <span class="tag host">Host</span>':""}
+          ${p.away?' <span class="tag away">away</span>':""}
+          <span class="pts muted">${p.total||0} pts</span></div>`).join("")}
+      </div>
+      ${isHost?`
+      <label style="text-align:left">Match length</label>
+      <div class="seg" id="roundsSeg">
+        ${[[3,"Quick · 3"],[9,"Classic · 9"],[15,"Marathon · 15"]].map(([n,l])=>
+          `<button data-rounds="${n}" class="${S.rounds===n?"on":""}">${l}</button>`).join("")}
+      </div>
+      <label style="display:flex;gap:10px;align-items:center;text-align:left;cursor:pointer">
+        <input type="checkbox" id="ghostToggle" ${S.fillGhosts?"checked":""} style="width:26px;height:26px;accent-color:var(--teal-dark)">
+        Fill empty seats with labeled Ghost players (up to 8 total)</label>
+      <button class="btn primary big" id="startBtn" style="margin-top:14px">
+        ▶ Start ${S.rounds}-round match (${humans.filter(p=>!p.away).length} player${humans.filter(p=>!p.away).length===1?"":"s"})</button>`
+      :`<p class="chip sand">⏳ Waiting for the host to start…</p>
+        <p class="small muted">${S.rounds}-round match · levels rise across 3 tiers · final round is double points</p>`}
+      <button class="btn ghosty" id="leaveBtn" style="margin-top:12px">${isHost?"End room":"Leave room"}</button>
+    </section></div>`;
+  $("#copyBtn").onclick=async()=>{
+    const btn=$("#copyBtn"),link=inviteLink();
+    try{await navigator.clipboard.writeText(link);btn.textContent="✓ Copied! Send it to friends";}
+    catch(e){btn.textContent=link;}
+    setTimeout(()=>{if($("#copyBtn"))$("#copyBtn").textContent="🔗 Copy invite link";},2600);
+  };
+  $("#leaveBtn").onclick=goHome;
+  if(isHost){
+    screenEl.querySelectorAll("#roundsSeg button").forEach(b=>b.onclick=()=>{
+      S.rounds=+b.dataset.rounds;sndPop();broadcastLobby();renderLobby();});
+    $("#ghostToggle").onchange=e=>{S.fillGhosts=e.target.checked;};
+    $("#startBtn").onclick=()=>{sndPop();startMatch();};
+  }
+}
+
+/* ---------- home ---------- */
+let practiceLevel=store.get("practiceLevel",2);
+let soloRounds=9;
+function renderHome(errorMsg){
+  setPlaying(false,"");
+  const params=new URLSearchParams(location.search);
+  const roomParam=(params.get("room")||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,5);
+  screenEl.innerHTML=`<div class="home">
+    <div class="hero">
+      <h1>Nailed It</h1>
+      <p>Everyone attempts the same precision challenge at the same time.
+      Closest wins the round. 32 challenges, 5 levels each.</p>
+    </div>
+    ${errorMsg?`<div class="error-note">${esc(errorMsg)}</div>`:""}
+    <div class="home-grid">
+      <section class="card panel">
+        <h2>🎉 Play with friends</h2>
+        <p>Create a room and share the code or invite link. Up to 12 players, each on their own device. No accounts.</p>
+        <label for="nameInput">Your name</label>
+        <input id="nameInput" maxlength="14" value="${esc(myName()==="Player"?"":myName())}" placeholder="e.g. Ravi" autocomplete="nickname">
+        <div class="row" style="margin-top:14px"><button class="btn primary" id="createBtn">Create room</button></div>
+        <label for="codeInput">…or join with a code</label>
+        <div class="row">
+          <input id="codeInput" class="code-input" maxlength="5" placeholder="ABCDE" value="${esc(roomParam)}" autocomplete="off">
+          <button class="btn tealbtn" id="joinBtn" style="flex:0 0 110px">Join</button>
+        </div>
+        ${peerReady()?"":'<p class="small" style="margin-top:10px">⚠️ Multiplayer library didn\'t load — check your connection. Solo & practice work offline.</p>'}
+      </section>
+      <section class="card panel">
+        <h2>👻 Solo vs Ghosts</h2>
+        <p>The full match against 7 labeled Ghost players. Three tiers, levels mixed and rising, final round double points. Repeat plays cycle in fresh challenges.</p>
+        <label>Match length</label>
+        <div class="seg" id="soloSeg">
+          ${[[3,"Quick · 3"],[9,"Classic · 9"],[15,"Marathon · 15"]].map(([n,l])=>
+            `<button data-rounds="${n}" class="${soloRounds===n?"on":""}">${l}</button>`).join("")}
+        </div>
+        <div class="row" style="margin-top:16px"><button class="btn primary" id="soloBtn">▶ Play solo</button></div>
+        <p class="small" style="margin-top:12px">Levels 1–5: Warm-up → Master. Less info, less time, decoys, twists.</p>
+      </section>
+      <section class="card panel">
+        <h2>🎯 Practice</h2>
+        <p>Pick any of the 32 challenges below and chase a NAILED IT. Choose your level:</p>
+        <div class="seg" id="levelSeg">
+          ${[1,2,3,4,5].map(n=>`<button data-level="${n}" class="${practiceLevel===n?"on":""}">L${n}</button>`).join("")}
+        </div>
+        <p class="small" style="margin-top:12px" id="levelName">Level ${practiceLevel} · ${LEVEL_NAME[practiceLevel]}</p>
+        <div class="row"><button class="btn" id="randomBtn">🎲 Random challenge</button></div>
+      </section>
+    </div>
+    <div class="practice-head"><h2>All 32 challenges</h2>
+      <span class="chip sand">tap one to practice at Level ${practiceLevel}</span></div>
+    <div class="practice-grid">
+      ${CHALLENGES.map((c,i)=>`<button class="pcard" data-ch="${c.id}">
+        <div class="n">#${i+1} · ${esc(c.family)}</div>
+        <div class="t">${esc(c.name)}</div>
+        <div class="f">Levels 1–5</div></button>`).join("")}
+    </div>
+    <details class="card how"><summary>How scoring works</summary>
+      <ul>
+        <li><b>One formula everywhere:</b> score = 1000 × e<sup>−3 × error ÷ range</sup>. Close is a win — near misses still earn plenty.</li>
+        <li><b>Tiers:</b> NAILED IT (within 2% of range, +100 bonus & gold), So close!, Nice, Not bad, Whoa far. Never red, nobody punished.</li>
+        <li><b>Three tiers:</b> rounds get harder as the match goes, but levels are shuffled inside each tier so it's never a boring staircase. The final round is worth double.</li>
+        <li><b>Fresh every time:</b> no repeats inside a match, and the game remembers what you've played lately (on this device) so repeat sessions cycle through all 32 before repeating much.</li>
+        <li><b>Multiplayer is peer-to-peer:</b> the host's device runs the match. Keep the host tab open. Only names and attempts travel between devices — no server, no accounts.</li>
+      </ul></details>
+  </div>`;
+  const nameVal=()=>{const n=cleanName($("#nameInput").value);store.set("name",n);return n;};
+  $("#createBtn").onclick=()=>{sndPop();hostRoom(nameVal());};
+  $("#joinBtn").onclick=()=>{sndPop();joinRoom(nameVal(),$("#codeInput").value);};
+  $("#codeInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("#joinBtn").click();});
+  screenEl.querySelectorAll("#soloSeg button").forEach(b=>b.onclick=()=>{
+    soloRounds=+b.dataset.rounds;nameVal();renderHome();});
+  $("#soloBtn").onclick=()=>{nameVal();sndPop();startSolo(soloRounds);};
+  screenEl.querySelectorAll("#levelSeg button").forEach(b=>b.onclick=()=>{
+    practiceLevel=+b.dataset.level;store.set("practiceLevel",practiceLevel);nameVal();renderHome();});
+  $("#randomBtn").onclick=()=>{nameVal();
+    startPractice(CHALLENGES[Math.floor(Math.random()*32)].id,practiceLevel);};
+  screenEl.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>{
+    nameVal();sndPop();startPractice(b.dataset.ch,practiceLevel);});
+  if(roomParam)$("#nameInput").focus();
+}
+
+/* ---------- chrome + init ---------- */
+function syncMute(){$("#muteBtn").textContent=muted?"🔇":"🔊";}
+$("#muteBtn").onclick=()=>{muted=!muted;store.set("muted",muted);syncMute();if(!muted)sndPop();};
+$("#homeBtn").onclick=goHome;
+$("#logoBtn").onclick=goHome;
+syncMute();
+renderHome();
+
+/* exposed for automated tests (Node) — pure logic only */
+window.__NAILED__={CHALLENGES,CH_BY_ID,makeCfg,computeResult,scoreFor,tierFor,
+  planMatch,challengeWeight,levelPools,mulberry32,LEVEL_RANGE};
+</script>
+</body>
+</html>
