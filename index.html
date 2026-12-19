@@ -372,7 +372,7 @@ function tierFor(ratio){
    don't double-count speed. */
 const SPEED_MAX=250;
 const NO_SPEED=new Set(["clock","hold","spinner","intercept","tapn",
-  "stack","fill","jump","platform","ring","pendulum","cannon"]);
+  "stack","fill","jump","platform","ring","pendulum","drop"]);
 function speedBonusFor(cfg,attempt,accuracyScore){
   if(NO_SPEED.has(cfg.id))return 0;
   const ms=attempt&&attempt.solveMs;
@@ -1219,48 +1219,52 @@ const CHALLENGES=[
      ctx.later(()=>ctx.submit({v:+released.toFixed(3)}),750);});
    return()=>({v:+(released??phase()).toFixed(3)});}},
 
-/* 28 ─ Cannon power to an exact distance */
-{id:"cannon",name:"Cannon to the flag",family:"Wildcard",unit:" studs",
- gen(rng,l){const dist=ri(rng,8,18);return baseCfg("cannon",l,rng,10,13,{dist,k:.0034,
-   prompt:`Fire it ${dist} studs`,truth:`${dist} studs away`,
-   sub:l>=4?"Power wobbles as it charges!":"Hold to charge power, release to fire."});},
- error:(c,a)=>Math.abs(c.k*(a.v??0)**2-c.dist),
- result(c,a,e){const land=c.k*(a.v??0)**2;
-   return `landed ${fmt(land)} studs · ${fmt(e)} ${land<c.dist?"short":"long"}`;},
- perfect:c=>({v:Math.sqrt(c.dist/c.k)}),
- poor:c=>({v:Math.sqrt((c.dist+11)/c.k)}),
- render(ctx){const c=ctx.cfg;let power=0,charging=false,flight=null,t0=0;
-   const svg=setSVG(ctx.stage,""),ox=120,oy=520,px=33,landX=()=>ox+c.k*power*power*px;
-   const arcY=t=>oy-Math.sin(t*Math.PI)*(110+power*1.9);
-   const draw=()=>{let ball="",trail="",land="";
-     if(flight!=null){const t=clamp((performance.now()-flight)/950,0,1),lx=landX();
-       for(let i=0;i<=10;i++){const tt=t*i/10;
-         trail+=`<circle cx="${ox+(lx-ox)*tt}" cy="${arcY(tt)}" r="6" fill="#FFB38A" stroke="#2B2B2B" stroke-width="2.5"/>`;}
-       ball=`<circle cx="${ox+(lx-ox)*t}" cy="${arcY(t)}" r="25" fill="#2B2B2B"/>`;
-       if(t>=1){const studs=c.k*power*power;
-         land=`<line x1="${lx}" y1="470" x2="${lx}" y2="548" stroke="#2B2B2B" stroke-width="6"/>`+
-          `<circle cx="${lx}" cy="520" r="13" fill="#FFB38A" stroke="#2B2B2B" stroke-width="5"/>`+
-          svgText(clamp(lx,120,680),452,fmt(studs)+" studs",32);}}
-     svg.innerHTML=`<rect x="40" y="520" width="720" height="28" rx="14" fill="#EADBC6" stroke="#2B2B2B" stroke-width="5"/>`+
-      `<line x1="${ox+c.dist*px}" y1="520" x2="${ox+c.dist*px}" y2="408" stroke="#2B2B2B" stroke-width="7"/>`+
-      `<path d="M ${ox+c.dist*px} 408 L ${ox+c.dist*px+58} 430 L ${ox+c.dist*px} 452 Z" fill="#2EC4B6" stroke="#2B2B2B" stroke-width="5"/>`+
-      `<circle cx="${ox}" cy="${oy-8}" r="44" fill="#6E6358" stroke="#2B2B2B" stroke-width="7"/>`+
-      `<rect x="${ox-8}" y="${oy-72}" width="118" height="46" rx="23" fill="#2B2B2B" transform="rotate(-32 ${ox} ${oy-40})"/>`+trail+ball+land+
-      `<rect x="250" y="66" width="360" height="34" rx="17" fill="#FFF6EA" stroke="#2B2B2B" stroke-width="6"/>`+
-      `<rect x="256" y="72" width="${348*power/100}" height="22" rx="11" fill="#FFB38A"/>`+
-      svgText(430,140,"power",26,"#6E6358");};
-   draw();
-   ctx.frame(function loop(){
-     if(charging){const t=(performance.now()-t0)/1000;
-       power=clamp(t*42*(c.level>=4?1+.16*Math.sin(t*7):1),0,100);draw();}
-     else if(flight!=null)draw(); // keep redrawing the projectile + landing
-     ctx.frame(loop);});
-   holdCtl(ctx,{label:"HOLD TO CHARGE",holdingLabel:"FIRE!",
-     onStart:()=>{if(flight!=null)return;charging=true;t0=performance.now();power=0;},
-     onRelease:()=>{if(!charging)return;charging=false;flight=performance.now();draw();
-       note(150,{dur:.4,gain:.3,slideTo:55});buzz(20);
-       ctx.later(()=>ctx.submit({v:Math.round(power)}),1600);}});
-   return()=>({v:Math.round(power)});}},
+/* 28 ─ Parachute drop into the cup */
+{id:"drop",name:"Parachute drop",family:"Wildcard",unit:" studs",
+ gen(rng,l){const target=ri(rng,190,610);
+   const wind=l===1?0:pickR(rng,[-1,1])*ri(rng,25,40)*(l-1);
+   return baseCfg("drop",l,rng,6,12,{target,wind,speed:145+l*48,cupW:82-l*9,
+     prompt:"Drop it in the cup",truth:"in the cup",
+     sub:wind===0?"Tap DROP over the cup.":
+       `Wind pushes ${wind>0?"right":"left"} — aim ${wind>0?"left":"right"} of the cup!`});},
+ error:(c,a)=>Math.abs((a.v??0)-c.target)/42,
+ result(c,a,e){return e<=c.cupW/42?"in the cup!":
+   `${fmt(e)} studs ${(a.v??0)<c.target?"left":"right"} of the cup`;},
+ perfect:c=>({v:c.target}),poor:c=>({v:clamp(c.target+265,60,740)}),
+ render(ctx){const c=ctx.cfg,t0=performance.now();let drop=null,landed=false;
+   const svg=setSVG(ctx.stage,"");
+   const balloonX=()=>{const span=620,t=((performance.now()-t0)/1000*c.speed)%(span*2);
+     return 90+(t<span?t:span*2-t);};
+   const cratePos=()=>{if(!drop)return{x:balloonX(),y:238};
+     const t=clamp((performance.now()-drop.t)/1150,0,1);
+     return{x:drop.x+c.wind*t+Math.sin(t*9)*10*(1-t),y:238+(522-238)*t*t*(3-2*t)};};
+   const draw=()=>{const bx=balloonX(),cp=cratePos();
+     let chute="",land="";
+     if(drop){chute=`<path d="M ${cp.x-52} ${cp.y-38} A 56 56 0 0 1 ${cp.x+52} ${cp.y-38} Z" fill="#FFB38A" stroke="#2B2B2B" stroke-width="6"/>`+
+       `<line x1="${cp.x-48}" y1="${cp.y-38}" x2="${cp.x-20}" y2="${cp.y-16}" stroke="#2B2B2B" stroke-width="4"/>`+
+       `<line x1="${cp.x+48}" y1="${cp.y-38}" x2="${cp.x+20}" y2="${cp.y-16}" stroke="#2B2B2B" stroke-width="4"/>`;}
+     if(landed){const lx=drop.x+c.wind,e=Math.abs(lx-c.target)/42;
+       land=`<line x1="${lx}" y1="478" x2="${lx}" y2="556" stroke="#2B2B2B" stroke-width="6"/>`+
+        svgText(clamp(lx,140,660),436,e<=c.cupW/42?"in the cup!":fmt(e)+" studs off",32);}
+     const windArrow=c.wind===0?"":svgText(400,58,
+       (c.wind>0?"wind >>>":"<<< wind"),30,"#6E6358");
+     svg.innerHTML=windArrow+
+      `<ellipse cx="${bx}" cy="118" rx="72" ry="62" fill="#FFB38A" stroke="#2B2B2B" stroke-width="7"/>`+
+      `<path d="M ${bx-26} 60 Q ${bx-38} 118 ${bx-20} 172 M ${bx+26} 60 Q ${bx+38} 118 ${bx+20} 172" fill="none" stroke="#2B2B2B" stroke-width="5"/>`+
+      `<line x1="${bx-34}" y1="168" x2="${bx-24}" y2="196" stroke="#2B2B2B" stroke-width="5"/>`+
+      `<line x1="${bx+34}" y1="168" x2="${bx+24}" y2="196" stroke="#2B2B2B" stroke-width="5"/>`+
+      `<rect x="${bx-30}" y="196" width="60" height="42" rx="9" fill="#EADBC6" stroke="#2B2B2B" stroke-width="6"/>`+
+      `<rect x="40" y="556" width="720" height="28" rx="14" fill="#EADBC6" stroke="#2B2B2B" stroke-width="5"/>`+
+      `<path d="M ${c.target-c.cupW} 492 L ${c.target-c.cupW+16} 556 L ${c.target+c.cupW-16} 556 L ${c.target+c.cupW} 492" fill="none" stroke="#2EC4B6" stroke-width="14" stroke-linecap="round"/>`+
+      chute+
+      `<rect x="${cp.x-24}" y="${cp.y-16}" width="48" height="40" rx="8" fill="#FFD968" stroke="#2B2B2B" stroke-width="6"/>`+
+      `<line x1="${cp.x-24}" y1="${cp.y+4}" x2="${cp.x+24}" y2="${cp.y+4}" stroke="#2B2B2B" stroke-width="4"/>`+land;};
+   draw();ctx.frame(function loop(){draw();ctx.frame(loop);});
+   const doDrop=()=>{if(drop)return;drop={x:balloonX(),t:performance.now()};sndPop();
+     ctx.later(()=>{landed=true;draw();note(180,{dur:.3,gain:.3,slideTo:90});buzz(16);},1180);
+     ctx.later(()=>ctx.submit({v:Math.round(drop.x+c.wind)}),1750);};
+   tapCtl(ctx,"DROP!",doDrop);svg.addEventListener("pointerdown",doDrop);
+   return()=>({v:Math.round(drop?drop.x+c.wind:balloonX()+c.wind)});}},
 
 /* 29 ─ Slice a fruit through the center */
 {id:"slice",name:"Slice through the middle",family:"Drawing",unit:"%",
@@ -1916,7 +1920,7 @@ $("#muteBtn").onclick=()=>{muted=!muted;syncMute();if(!muted){unlockAudio();sndP
 $("#homeBtn").onclick=goHome;
 $("#logoBtn").onclick=goHome;
 /* Mobile long-press must never select text or pop the callout mid-game
-   (hold challenges: fill, throw, cannon, stack, hold-timer). */
+   (hold challenges: fill, throw, stack, hold-timer). */
 document.addEventListener("contextmenu",e=>{
   if(document.body.classList.contains("playing"))e.preventDefault();});
 document.addEventListener("selectstart",e=>{
