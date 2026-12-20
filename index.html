@@ -130,6 +130,14 @@ body.playing #screen{height:calc(100dvh - var(--topbar))}
 .stage>svg,.stage>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .stage .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:10px;text-align:center;padding:20px;background:rgba(255,253,248,.92);z-index:5}
+.stage.locked{pointer-events:none}
+.result-hold{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:6;
+  max-width:92%;text-align:center;background:var(--card);border:3px solid var(--charcoal);
+  border-radius:999px;box-shadow:var(--shadow);padding:8px 20px 9px;pointer-events:none}
+.result-hold .res{font-size:1.28rem;font-weight:900;line-height:1.15;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.result-hold .wait{color:var(--muted);font-weight:800;font-size:.82rem;line-height:1.2}
+.result-hold .wait:empty{display:none}
 .g-controls{grid-area:controls;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;min-height:52px}
 .g-controls .btn{flex:0 1 auto;min-width:168px;max-width:300px;padding:10px 22px;font-size:1.05rem;min-height:52px}
 #holdBtn{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -1418,6 +1426,7 @@ function roundMeta(cfg){
 /* ---------- intro → attempt → waiting ---------- */
 function showIntro(cfg,then){
   clearAttemptTimers();
+  if(S){S.holdUntil=0;S.pendingReveal=null;S.holdTimer=null;}
   const{stage,controls,timer}=gameShell(roundMeta(cfg),cfg.prompt,cfg.sub);
   stage.innerHTML=`<div class="overlay">
     <div class="big-num pop">${esc(cfg.prompt)}</div>
@@ -1428,10 +1437,15 @@ function showIntro(cfg,then){
   S.intervals.push(iv);
   S.timers.push(setTimeout(()=>{clearInterval(iv);then();},dur));
 }
+/* After lock-in, sit on the result so the player can see where they
+   landed before the leaderboard. Challenges that already animate the
+   landing before submitting (parachute, throw, pendulum…) need less. */
+const PRE_SHOWN=new Set(["drop","throw","pendulum","jump","memory"]);
+function resultHoldMs(cfg){return PRE_SHOWN.has(cfg.id)?1000:1800;}
 function showAttempt(cfg,onSubmit){
   clearAttemptTimers();
   const{stage,controls,timer}=gameShell(roundMeta(cfg),cfg.prompt,cfg.sub);
-  let submitted=false,getAttempt=()=>({});
+  let submitted=false,getAttempt=()=>({}),attemptIv=null;
   const t0=performance.now();   // solve clock starts when the attempt screen shows
   const ctx={stage,controls,cfg,
     later:(fn,ms)=>{const id=setTimeout(fn,ms);S.timers.push(id);return id;},
@@ -1441,11 +1455,19 @@ function showAttempt(cfg,onSubmit){
       if(submitted)return;submitted=true;sndLock();
       attempt=Object.assign({},attempt||{});
       if(attempt.solveMs==null)attempt.solveMs=Math.round(performance.now()-t0);
-      const ov=document.createElement("div");ov.className="overlay";ov.id="waitOverlay";
-      ov.innerHTML=`<div class="big-num pop">Locked in!</div>
-        <div class="muted" style="font-weight:800" id="waitLine">Waiting for everyone…</div>`;
+      if(attemptIv)clearInterval(attemptIv);
+      stage.classList.add("locked");
+      let resText="Locked in!";
+      try{resText=computeResult(cfg,attempt).text||resText;}catch(e){}
+      const ov=document.createElement("div");ov.className="result-hold pop";ov.id="waitOverlay";
+      ov.innerHTML=`<div class="res">${esc(resText)}</div>
+        <div class="wait" id="waitLine">${S.mode==="solo"?"":"Waiting for everyone…"}</div>`;
       stage.appendChild(ov);
       controls.innerHTML=`<div class="chip sand" style="align-self:center">Locked</div>`;
+      /* Hold the result on screen; a reveal arriving inside this window
+         is queued by renderReveal. Submission itself is NOT delayed, so
+         host scoring/sync timing is unchanged. */
+      if(S){S.holdUntil=Date.now()+resultHoldMs(cfg);S.pendingReveal=null;}
       onSubmit(attempt||{});
     }};
   try{getAttempt=CH_BY_ID[cfg.id].render(ctx)||getAttempt;}
@@ -1453,7 +1475,7 @@ function showAttempt(cfg,onSubmit){
     <span class="muted">${esc(err.message||err)}</span></div>`;
     controls.innerHTML=`<button class="btn primary" id="skipBtn">Skip round</button>`;
     $("#skipBtn").onclick=()=>ctx.submit({});}
-  const iv=setInterval(()=>{
+  const iv=attemptIv=setInterval(()=>{
     const left=1-(performance.now()-t0)/(cfg.dur*1000);
     timer.style.width=clamp(left*100,0,100)+"%";
     if(left<=0){clearInterval(iv);if(!submitted){let a={};try{a=getAttempt()||{};}catch(e){}ctx.submit(a);}}
@@ -1490,6 +1512,20 @@ function confetti(stage){
     setTimeout(()=>d.remove(),2400);}
 }
 function renderReveal(cfg,entries,isFinal){
+  if(S&&S.holdUntil){
+    const wait=S.holdUntil-Date.now();
+    if(wait>50){
+      S.pendingReveal={cfg,entries,isFinal};
+      if(!S.holdTimer){
+        S.holdTimer=setTimeout(()=>{if(!S)return;S.holdTimer=null;
+          const p=S.pendingReveal;S.pendingReveal=null;
+          if(p)renderReveal(p.cfg,p.entries,p.isFinal);},wait);
+        S.timers.push(S.holdTimer);
+      }
+      return;
+    }
+    S.holdUntil=0;
+  }
   clearAttemptTimers();
   const{stage,controls,timer}=gameShell(roundMeta(cfg),
     "Answer: "+cfg.truth,"");
@@ -1931,7 +1967,7 @@ renderHome();
 
 /* exposed for automated tests (Node) — pure logic only */
 window.__NAILED__={CHALLENGES,CH_BY_ID,makeCfg,computeResult,scoreFor,tierFor,speedBonusFor,NO_SPEED,SPEED_MAX,
-  planMatch,challengeWeight,levelPools,mulberry32,LEVEL_RANGE};
+  planMatch,challengeWeight,levelPools,mulberry32,LEVEL_RANGE,resultHoldMs};
 </script>
 </body>
 </html>
