@@ -1991,6 +1991,37 @@ document.addEventListener("selectstart",e=>{
      !(e.target&&e.target.tagName==="INPUT"))e.preventDefault();});
 syncMute();
 renderHome();
+/* ?nettest=1 — connection diagnostics (Comet/WebRTC debugging).
+   Reports whether this browser can gather direct + relay candidates. */
+if(new URLSearchParams(location.search).has("nettest")){
+  (async()=>{
+    const lines=[];
+    const show=()=>{document.body.innerHTML='<pre style="font:16px monospace;padding:24px;white-space:pre-wrap">'+lines.join("\n")+"</pre>";};
+    lines.push("WebRTC: "+(window.RTCPeerConnection?"present":"MISSING"));show();
+    for(const relayOnly of [false,true]){
+      try{
+        const opts=await peerOptions(relayOnly);
+        const pc=new RTCPeerConnection(opts.config);
+        pc.createDataChannel("t");
+        const types={};let done=false;
+        await new Promise(res=>{
+          const to=setTimeout(()=>{if(!done){done=true;res();}},8000);
+          pc.onicecandidate=e=>{
+            if(!e.candidate){if(!done){done=true;clearTimeout(to);res();}return;}
+            const m=/ typ (\w+)/.exec(e.candidate.candidate);
+            if(m)types[m[1]]=(types[m[1]]||0)+1;
+          };
+          pc.createOffer().then(o=>pc.setLocalDescription(o)).catch(()=>res());
+        });
+        lines.push((relayOnly?"relay-only":"normal")+": "+JSON.stringify(types));
+        pc.close();
+      }catch(e){lines.push((relayOnly?"relay-only":"normal")+": ERROR "+e.message);}
+      show();
+    }
+    lines.push("done");
+    show();
+  })();
+}
 
 /* exposed for automated tests (Node) — pure logic only */
 window.__NAILED__={CHALLENGES,CH_BY_ID,makeCfg,computeResult,scoreFor,tierFor,speedBonusFor,NO_SPEED,SPEED_MAX,
