@@ -1715,8 +1715,13 @@ async function iceServers(){
     {urls:"turns:openrelay.metered.ca:443?transport=tcp",username:"openrelayproject",credential:"openrelayproject"});
   return servers;
 }
-async function peerOptions(){
-  return{debug:0,config:{iceServers:await iceServers(),iceCandidatePoolSize:4}};
+async function peerOptions(relayOnly){
+  const config={iceServers:await iceServers(),iceCandidatePoolSize:4};
+  // Relay-only forces traffic through TURN over TLS/443 (looks like HTTPS).
+  // Browsers/networks that block direct WebRTC/UDP (Comet's privacy
+  // blocking, strict Wi-Fi, VPNs) can often still connect this way.
+  if(relayOnly)config.iceTransportPolicy="relay";
+  return{debug:0,config};
 }
 function hostRoom(name){
   if(!peerReady()){renderHome("Multiplayer didn't load. Solo still works.");return;}
@@ -1777,14 +1782,25 @@ function joinRoom(name,code){
   if(code.length<4){renderHome("Enter the room code.");return;}
   S={mode:"guest",myId:null,code,rounds:9,timers:[],intervals:[],rafs:[],players:[],plan:[],roundIdx:0};
   renderConnecting("Joining "+code+"…","");
-  const mine=S;let peer=null,failTimer=null;
+  const mine=S;let peer=null,failTimer=null,relayTried=false;
   const fail=()=>{if(S===mine&&!S.myId)renderHome(
     "Couldn't connect to room "+code+". Check the code, make sure the host's tab is open and in the foreground, "+
     "and try again — if either of you is on a VPN or strict work/school Wi-Fi, switching networks usually fixes it.");};
-  peerOptions().then(opts=>{
-  if(S!==mine)return;
+  failTimer=setTimeout(fail,34000);
+  const startAttempt=relayOnly=>{
+  peerOptions(relayOnly).then(opts=>{
+  if(S!==mine||S.myId)return;
   peer=new Peer(opts);S.peer=peer;
-  failTimer=setTimeout(fail,26000);
+  // Direct connection not landing (Comet / strict network): retry once
+  // relay-only through TURN/TLS before giving up.
+  setTimeout(()=>{
+    if(S===mine&&!S.myId&&!relayTried){
+      relayTried=true;
+      renderConnecting("Joining "+code+"…","Trying relay connection…");
+      try{peer.destroy();}catch(e){}
+      startAttempt(true);
+    }
+  },9000);
   peer.on("disconnected",()=>{try{peer.reconnect();}catch(e){}});
   peer.on("open",()=>{
     let tries=0;
@@ -1793,7 +1809,7 @@ function joinRoom(name,code){
       const conn=peer.connect(PEER_PREFIX+code,{reliable:true});S.hostConn=conn;
       const retryTimer=setTimeout(()=>{
         if(S===mine&&!S.myId&&tries<2){try{conn.close();}catch(e){}attempt();}
-      },10000);
+      },7000);
       conn.on("open",()=>conn.send({type:"hello",name}));
       conn.on("data",msg=>{clearTimeout(failTimer);clearTimeout(retryTimer);guestOnMessage(msg);});
       conn.on("iceStateChanged",st=>{
@@ -1809,13 +1825,14 @@ function joinRoom(name,code){
     attempt();
   });
   peer.on("error",err=>{
-    clearTimeout(failTimer);
-    if(S&&S.peer===peer&&!S.myId)
-      renderHome(err&&err.type==="peer-unavailable"
-        ?"No room with code "+code+" — check the code, and that the host's tab is open."
-        :"Connection hiccup ("+(err&&err.type||"network")+"). Try joining again.");
+    if(S&&S.peer===peer&&!S.myId&&err&&err.type==="peer-unavailable"){
+      clearTimeout(failTimer);
+      renderHome("No room with code "+code+" — check the code, and that the host's tab is open.");
+    }
   });
   });
+  };
+  startAttempt(false);
 }
 function guestOnMessage(msg){
   if(!msg||typeof msg!=="object"||!S)return;
